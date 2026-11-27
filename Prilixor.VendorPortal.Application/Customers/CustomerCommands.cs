@@ -2181,7 +2181,13 @@ internal sealed class CancelCustomerOrderCommandHandler(
         if (agg is null)
             return Result.Failure<CustomerOrderDto>(new Error("customers.listing_not_found", "Listing not found.", ErrorCategory.NotFound));
 
-        if (!string.Equals(o.Status, "awaiting_vendor_acceptance", StringComparison.OrdinalIgnoreCase))
+        // Stock is only reserved when a vendor accepts a PAID order. An unpaid draft
+        // (awaiting_payment) and an order still waiting for a vendor never reserved anything,
+        // so there is nothing to give back (giving it back would inflate stock).
+        var holdsReservedStock =
+            !string.Equals(o.Status, "awaiting_vendor_acceptance", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(o.Status, "awaiting_payment", StringComparison.OrdinalIgnoreCase);
+        if (holdsReservedStock)
         {
             if (o.ProductVariantId.HasValue)
             {

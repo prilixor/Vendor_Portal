@@ -261,7 +261,8 @@ internal sealed class CreateCustomerCheckoutCommandHandler(
 
     /// <summary>
     /// Payment could not be started, so the draft orders are cancelled through the normal cancel
-    /// command. That also gives the reserved stock back (the old inline cancel did not).
+    /// command (cancel reason, notifications and discount handling stay in one place). Drafts
+    /// never reserve stock, so there is no stock to give back.
     /// </summary>
     private async Task CancelFailedCheckoutDraftsAsync(
         Guid customerId,
