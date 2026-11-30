@@ -692,6 +692,8 @@ const AdminOrderDetail = () => {
     <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <BackLink to="/admin/orders" label="Back to orders" />
 
+      <AdminOrderEmergencyCard orderId={selectedOrder.orderId} />
+
       {/* Group header */}
       <Card className="overflow-hidden border-border/80 shadow-sm">
         <CardContent className="p-6">
@@ -923,8 +925,6 @@ const AdminOrderDetail = () => {
           </CardContent>
         </Card>
       )}
-
-      <AdminOrderEmergencyCard orderId={selectedOrder.orderId} />
 
       {showAdminActions ? (
           <Card className="border-border/80 shadow-sm">

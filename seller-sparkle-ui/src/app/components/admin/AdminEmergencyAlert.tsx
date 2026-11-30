@@ -118,8 +118,15 @@ export function AdminEmergencyAlert({ enabled }: { enabled: boolean }) {
 
   const acknowledge = useMutation({
     mutationFn: (id: string) => adminApi.acknowledgeEquipmentEmergency(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ADMIN_EMERGENCIES_QUERY_KEY });
+    onSuccess: (updated) => {
+      // Drop it from the popup immediately. Waiting for the next poll left the dialog
+      // on screen, so Acknowledge looked like it did nothing.
+      queryClient.setQueryData<EquipmentEmergencyDto[]>(ADMIN_EMERGENCIES_QUERY_KEY, (current) =>
+        (current ?? []).filter((row) => row.id !== updated.id),
+      );
+      void queryClient.invalidateQueries({ queryKey: ADMIN_EMERGENCIES_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["admin-order-emergencies", updated.orderId] });
+      navigate(`/admin/orders/${encodeURIComponent(updated.orderId)}`);
     },
     onError: (err: Error) => toast.error(err.message || "Could not acknowledge the emergency."),
   });
@@ -157,7 +164,7 @@ export function AdminEmergencyAlert({ enabled }: { enabled: boolean }) {
             </button>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            A customer needs urgent help. Acknowledge to let them know BlinksMed has seen it.
+            A customer needs urgent help. Acknowledge tells them BlinksMed has seen it, then opens the order.
           </DialogDescription>
           {soundBlocked && !muted && (
             <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -172,15 +179,7 @@ export function AdminEmergencyAlert({ enabled }: { enabled: boolean }) {
               item={item}
               busy={acknowledge.isPending}
               onAcknowledge={() => acknowledge.mutate(item.id)}
-              onOpenOrder={() => {
-                // Opening the order counts as seeing it: acknowledge (tells the customer), close the popup, then go.
-                acknowledge.mutate(item.id, {
-                  onSuccess: () => {
-                    void queryClient.invalidateQueries({ queryKey: ["admin-order-emergencies", item.orderId] });
-                    navigate(`/admin/orders/${item.orderId}`);
-                  },
-                });
-              }}
+              onOpenOrder={() => acknowledge.mutate(item.id)}
             />
           ))}
         </div>
@@ -254,10 +253,10 @@ function EmergencyCard({
 
       <div className="grid grid-cols-2 gap-2 border-t bg-muted/30 p-3 sm:flex sm:justify-end">
         <Button type="button" variant="outline" disabled={busy} onClick={onOpenOrder}>
-          Open order
+          {busy ? "Opening…" : "Open order"}
         </Button>
         <Button type="button" variant="destructive" disabled={busy} onClick={onAcknowledge}>
-          Acknowledge
+          {busy ? "Acknowledging…" : "Acknowledge"}
         </Button>
       </div>
     </div>
