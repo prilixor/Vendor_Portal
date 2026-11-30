@@ -139,6 +139,12 @@ export const AdminOrders = () => {
   const stats = data?.stats ?? { totalCount: 0, revenue: 0, active: 0, returned: 0, failed: 0 };
   const statusCounts = data?.statusCounts ?? {};
   const totalCount = data?.totalCount ?? 0;
+  // Unpaid checkouts stay out of the normal list. When a search matches some, tell the admin
+  // (the search response already counts them under "awaiting_payment") instead of showing "not found".
+  const awaitingPaymentMatches =
+    debouncedSearch && activeTab !== "awaiting_payment" && !isPlaceholderData
+      ? (statusCounts["awaiting_payment"] ?? 0)
+      : 0;
 
   useEffect(() => {
     const openParam = searchParams.get("open");
@@ -403,6 +409,26 @@ export const AdminOrders = () => {
             </FilterSection>
           </div>
         </FilterPanel>
+
+        {awaitingPaymentMatches > 0 && (
+          <div
+            role="status"
+            className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            <p>
+              {awaitingPaymentMatches === 1
+                ? "1 matching order is awaiting payment. It is not a confirmed order yet, so it is not in this list."
+                : `${awaitingPaymentMatches} matching orders are awaiting payment. They are not confirmed orders yet, so they are not in this list.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => setActiveTab("awaiting_payment")}
+              className="shrink-0 self-start rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 sm:self-auto dark:border-amber-800 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-900/40"
+            >
+              View awaiting payment
+            </button>
+          </div>
+        )}
 
         <PageContentGate loading={isLoading}>{groupedOrders.length === 0 ? (
           <p className="py-12 text-center text-sm text-muted-foreground">No customer orders found matching current criteria.</p>
