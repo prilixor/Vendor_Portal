@@ -339,6 +339,7 @@ export interface ExtensionPaymentApi {
   currency: string;
   extensionId: string;
   orderId: string;
+  paymentPageUrl?: string | null;
 }
 
 export interface BuyoutQuoteApi {

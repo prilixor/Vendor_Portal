@@ -399,7 +399,7 @@ function CancellationRefundBody({
                 disabled={pending || !canSendOnline}
                 onClick={() => onSubmit(undefined)}
               >
-                {row.status === "refunding" ? "Send the rest through Razorpay" : `Refund ₹${formatInr(preview)} through Razorpay`}
+                {row.status === "refunding" ? "Send the rest through the original payment" : `Refund ₹${formatInr(preview)} through the original payment`}
               </Button>
               <p className="text-xs text-muted-foreground">
                 Sends only this product back to the original payment. Other products in the checkout stay as they are.
@@ -412,14 +412,14 @@ function CancellationRefundBody({
               <p className="text-sm font-medium">Already paid the customer another way?</p>
               <p className="text-xs text-muted-foreground">
                 {row.hasOnlinePayment
-                  ? "Use this after a UPI, bank, or Razorpay dashboard refund. This does not send money."
-                  : "Razorpay cannot send this refund from here. Pay the customer, then save the reference."}
+                  ? "Use this after a UPI, bank, or dashboard refund. This does not send money."
+                  : "This refund cannot be sent from here. Pay the customer, then save the reference."}
               </p>
               <Input
                 value={manual}
                 maxLength={120}
                 onChange={(event) => onManual(event.target.value)}
-                placeholder="UPI, bank, or Razorpay reference"
+                placeholder="UPI, bank, or payment reference"
               />
               <Button
                 type="button"
@@ -1276,19 +1276,19 @@ const AdminOrderDetail = () => {
                         disabled={refundMutation.isPending}
                         onClick={() => refundMutation.mutate(undefined)}
                       >
-                        Refund ₹{formatInr(selectedOrder.returnSettlement.refundAmount)} through Razorpay
+                        Refund ₹{formatInr(selectedOrder.returnSettlement.refundAmount)} through the original payment
                       </Button>
                     ) : null}
                     {showManualRefund || !selectedOrder.returnSettlement.hasOnlinePayment || selectedOrder.returnSettlement.status === "refunding" ? (
                       <div className="max-w-xl space-y-2 rounded-lg border border-dashed border-border px-3 py-3">
                         <p className="text-sm font-medium">Already paid the customer another way?</p>
                         <p className="text-xs text-muted-foreground">
-                          Use this after a UPI, bank, or Razorpay dashboard refund. This does not send money.
+                          Use this after a UPI, bank, or payment dashboard refund. This does not send money.
                         </p>
                         <Input
                           value={manualReference}
                           onChange={(event) => setManualReference(event.target.value)}
-                          placeholder="UPI, bank, or Razorpay reference"
+                          placeholder="UPI, bank, or payment reference"
                         />
                         <Button
                           type="button"

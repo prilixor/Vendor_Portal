@@ -57,7 +57,7 @@ public static class OrderCancellationRefunds
                     Math.Max(0, order.TotalAmount - extensionPaid),
                     2,
                     MidpointRounding.AwayFromZero);
-                originalPaymentId = session.RazorpayPaymentId;
+                originalPaymentId = CheckoutRefunds.PaymentId(session);
                 hasOnline = !string.IsNullOrWhiteSpace(originalPaymentId);
             }
             else
@@ -69,7 +69,7 @@ public static class OrderCancellationRefunds
         if (!hasOnline && extensionPaid > 0)
         {
             var extensionSessions = await customers.GetPaidExtensionSessionsAsync(order.Id, cancellationToken);
-            hasOnline = extensionSessions.Any(s => !string.IsNullOrWhiteSpace(s.RazorpayPaymentId));
+            hasOnline = extensionSessions.Any(s => !string.IsNullOrWhiteSpace(CheckoutRefunds.PaymentId(s)));
         }
 
         var paid = decimal.Round(originalPaid + extensionPaid, 2, MidpointRounding.AwayFromZero);
@@ -166,6 +166,7 @@ internal sealed class RefundOrderCancellationCommandHandler(
     ICustomerRepository customers,
     IVendorOnboardingRepository vendors,
     IRazorpayPaymentService razorpay,
+    IAblePayPaymentService ablePay,
     IEmailService email,
     ILogger<RefundOrderCancellationCommandHandler> logger)
     : ICommandHandler<RefundOrderCancellationCommand, OrderCancellationRefundDto>
@@ -411,9 +412,9 @@ internal sealed class RefundOrderCancellationCommandHandler(
                 EntityId = row.Id,
                 Notes = row.Status == CancellationRefundStatuses.Settled
                     ? $"Closed cancellation refund for {order.OrderNumber} with a charge of {OrderReturnMapper.Money(row.ChargeAmount)} and no refund."
-                    : row.RefundMethod == OrderRefundMethods.Razorpay
-                        ? $"Refunded {OrderReturnMapper.Money(row.RefundAmount)} for {order.OrderNumber} via Razorpay {row.RazorpayRefundId}."
-                        : $"Marked {OrderReturnMapper.Money(row.RefundAmount)} paid for {order.OrderNumber}. Reference: {row.RefundReference}.",
+                    : row.RefundMethod == OrderRefundMethods.Manual
+                        ? $"Marked {OrderReturnMapper.Money(row.RefundAmount)} paid for {order.OrderNumber}. Reference: {row.RefundReference}."
+                        : $"Refunded {OrderReturnMapper.Money(row.RefundAmount)} for {order.OrderNumber} via {row.RefundMethod} {row.RazorpayRefundId}.",
             },
             cancellationToken);
 
@@ -449,16 +450,16 @@ internal sealed class RefundOrderCancellationCommandHandler(
         CustomerOrderCancellationRefund row,
         CancellationToken cancellationToken)
     {
-        if (!razorpay.IsConfigured)
-            return NoOnlinePayment();
-
         var slices = await LoadSlicesAsync(order, row, cancellationToken);
         var plan = Plan(slices, row.RefundAmount, row.RefundedOnlineAmount);
         var planned = plan.Sum(item => item.Send);
         var remaining = decimal.Round(row.RefundAmount - row.RefundedOnlineAmount, 2, MidpointRounding.AwayFromZero);
         if (remaining <= 0)
         {
-            ApplyPaid(row, OrderRefundMethods.Razorpay, row.RazorpayRefundId ?? "razorpay", keepOnlineIds: true);
+            var finishedMethod = string.Equals(row.RefundMethod, OrderRefundMethods.AblePay, StringComparison.OrdinalIgnoreCase)
+                ? OrderRefundMethods.AblePay
+                : OrderRefundMethods.Razorpay;
+            ApplyPaid(row, finishedMethod, row.RazorpayRefundId ?? finishedMethod, keepOnlineIds: true);
             return Result.Success();
         }
 
@@ -477,7 +478,19 @@ internal sealed class RefundOrderCancellationCommandHandler(
             }
         }
 
+        if (plan.Any(item => item.Slice.Provider == PaymentProviders.AblePay) && !ablePay.IsConfigured)
+        {
+            return Result.Failure(new Error(
+                "payments.ablepay_not_configured",
+                "AblePay is not configured, so this refund cannot be sent.",
+                ErrorCategory.Validation));
+        }
+
+        if (plan.Any(item => item.Slice.Provider != PaymentProviders.AblePay) && !razorpay.IsConfigured)
+            return NoOnlinePayment();
+
         var sentAny = row.RefundedOnlineAmount > 0;
+        var usedAblePay = false;
         foreach (var item in plan)
         {
             var already = await customers.SumRefundedAmountForCheckoutSessionAsync(item.Slice.SessionId, cancellationToken);
@@ -496,16 +509,30 @@ internal sealed class RefundOrderCancellationCommandHandler(
             var paise = (long)Math.Round(item.Send * 100m, MidpointRounding.AwayFromZero);
             try
             {
-                var refundId = await razorpay.RefundPaymentAsync(
-                    item.Slice.PaymentId,
-                    paise,
-                    new Dictionary<string, string>
-                    {
-                        ["orderId"] = order.Id.ToString("N"),
-                        ["orderNumber"] = order.OrderNumber,
-                        ["purpose"] = "cancellation_refund",
-                    },
-                    cancellationToken);
+                string refundId;
+                if (item.Slice.Provider == PaymentProviders.AblePay)
+                {
+                    usedAblePay = true;
+                    refundId = await CheckoutRefunds.RefundAsync(
+                        ablePay,
+                        item.Slice.PaymentId,
+                        item.Send,
+                        $"Cancellation refund for {order.OrderNumber}",
+                        cancellationToken);
+                }
+                else
+                {
+                    refundId = await razorpay.RefundPaymentAsync(
+                        item.Slice.PaymentId,
+                        paise,
+                        new Dictionary<string, string>
+                        {
+                            ["orderId"] = order.Id.ToString("N"),
+                            ["orderNumber"] = order.OrderNumber,
+                            ["purpose"] = "cancellation_refund",
+                        },
+                        cancellationToken);
+                }
                 row.RefundedOnlineAmount = decimal.Round(row.RefundedOnlineAmount + item.Send, 2, MidpointRounding.AwayFromZero);
                 row.RazorpayRefundId = JoinIds(row.RazorpayRefundId, refundId);
                 row.RefundReference = row.RazorpayRefundId;
@@ -528,7 +555,10 @@ internal sealed class RefundOrderCancellationCommandHandler(
             }
         }
 
-        ApplyPaid(row, OrderRefundMethods.Razorpay, row.RazorpayRefundId ?? "razorpay", keepOnlineIds: true);
+        var method = usedAblePay && plan.All(item => item.Slice.Provider == PaymentProviders.AblePay)
+            ? OrderRefundMethods.AblePay
+            : OrderRefundMethods.Razorpay;
+        ApplyPaid(row, method, row.RazorpayRefundId ?? method, keepOnlineIds: true);
         return Result.Success();
     }
 
@@ -548,9 +578,10 @@ internal sealed class RefundOrderCancellationCommandHandler(
             {
                 slices.Add(new PaymentSlice(
                     session.Id,
-                    session.RazorpayPaymentId ?? string.Empty,
+                    CheckoutRefunds.PaymentId(session) ?? string.Empty,
                     row.OriginalPaidAmount,
-                    session.Amount));
+                    session.Amount,
+                    CheckoutRefunds.IsAblePay(session) ? PaymentProviders.AblePay : PaymentProviders.Razorpay));
             }
         }
 
@@ -561,9 +592,10 @@ internal sealed class RefundOrderCancellationCommandHandler(
             {
                 slices.Add(new PaymentSlice(
                     session.Id,
-                    session.RazorpayPaymentId ?? string.Empty,
+                    CheckoutRefunds.PaymentId(session) ?? string.Empty,
                     session.Amount,
-                    session.Amount));
+                    session.Amount,
+                    CheckoutRefunds.IsAblePay(session) ? PaymentProviders.AblePay : PaymentProviders.Razorpay));
             }
         }
 
@@ -640,7 +672,12 @@ internal sealed class RefundOrderCancellationCommandHandler(
             "This order has no online payment to refund. Mark the refund paid with a reference.",
             ErrorCategory.Validation));
 
-    private sealed record PaymentSlice(Guid SessionId, string PaymentId, decimal Refundable, decimal SessionAmount);
+    private sealed record PaymentSlice(
+        Guid SessionId,
+        string PaymentId,
+        decimal Refundable,
+        decimal SessionAmount,
+        string Provider = PaymentProviders.Razorpay);
 
     private sealed record PlannedSlice(PaymentSlice Slice, decimal Send);
 }

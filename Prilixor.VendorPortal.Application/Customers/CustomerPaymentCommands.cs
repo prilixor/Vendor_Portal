@@ -51,13 +51,14 @@ internal sealed class CreateCustomerCheckoutCommandHandler(
     ICustomerRepository customers,
     IDiscountCodeRepository discountCodes,
     IRazorpayPaymentService razorpay,
+    IAblePayPaymentService ablePay,
     IEmailService email,
     IConfiguration configuration,
     ILogger<CreateCustomerCheckoutCommandHandler> logger) : ICommandHandler<CreateCustomerCheckoutCommand, CustomerCheckoutDto>
 {
     public async Task<Result<CustomerCheckoutDto>> Handle(CreateCustomerCheckoutCommand request, CancellationToken cancellationToken)
     {
-        if (!razorpay.IsConfigured)
+        if (!ablePay.IsConfigured && !razorpay.IsConfigured)
         {
             return Result.Failure<CustomerCheckoutDto>(new Error(
                 "payments.razorpay_not_configured",
@@ -181,6 +182,59 @@ internal sealed class CreateCustomerCheckoutCommandHandler(
 
         try
         {
+            if (ablePay.IsConfigured)
+            {
+                Guid? addressId = request.CustomerAddressId;
+                if (addressId is null)
+                {
+                    var firstOrder = await customers.GetCustomerOrderEntityByIdAsync(placed[0].Id, cancellationToken);
+                    addressId = firstOrder?.CustomerAddressId;
+                }
+
+                var started = await AblePayCheckoutStart.CreateAsync(
+                    ablePay,
+                    customers,
+                    configuration,
+                    session,
+                    addressId,
+                    $"BlinksMed order payment ({placed.Count} item(s))",
+                    cancellationToken);
+                if (!started.IsSuccess)
+                {
+                    session.Status = CheckoutSessionStatuses.Failed;
+                    await discountCodes.ReleaseBySessionAsync(sessionId, cancellationToken);
+                    await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
+                    await CancelFailedCheckoutDraftsAsync(request.CustomerId, placed, cancellationToken);
+                    await customers.SaveChangesAsync(cancellationToken);
+                    return Result.Failure<CustomerCheckoutDto>(started.Errors);
+                }
+
+                await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
+                await customers.SaveChangesAsync(cancellationToken);
+
+                if (string.Equals(request.Source, CheckoutSessionSources.AdminPaymentLink, StringComparison.OrdinalIgnoreCase))
+                {
+                    await PaymentInvoiceMailer.SendPaymentLinkAsync(
+                        email,
+                        logger,
+                        customer,
+                        session.PaymentLinkUrl!,
+                        amount,
+                        placed,
+                        cancellationToken);
+                }
+
+                return Result.Success(new CustomerCheckoutDto(
+                    sessionId,
+                    string.Empty,
+                    null,
+                    amount,
+                    "INR",
+                    session.PaymentLinkUrl,
+                    placed,
+                    failed));
+            }
+
             if (string.Equals(request.Source, CheckoutSessionSources.AdminPaymentLink, StringComparison.OrdinalIgnoreCase))
             {
                 var frontend = (configuration["FrontendUrl"] ?? "https://blinksmed.com").Trim().TrimEnd('/');
@@ -246,15 +300,16 @@ internal sealed class CreateCustomerCheckoutCommandHandler(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to create Razorpay checkout for session {SessionId}", sessionId);
+            logger.LogError(ex, "Failed to create checkout payment for session {SessionId}", sessionId);
             session.Status = CheckoutSessionStatuses.Failed;
             await discountCodes.ReleaseBySessionAsync(sessionId, cancellationToken);
             await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
             await CancelFailedCheckoutDraftsAsync(request.CustomerId, placed, cancellationToken);
             await customers.SaveChangesAsync(cancellationToken);
+            var detail = AblePayCheckoutStart.StartFailureMessage(ex);
             return Result.Failure<CustomerCheckoutDto>(new Error(
                 "payments.razorpay_create_failed",
-                "Unable to start payment. Please try again.",
+                detail,
                 ErrorCategory.Validation));
         }
     }

@@ -17,6 +17,14 @@ public class CustomerCheckoutSession : AuditableEntity<Guid>, ISoftDelete
     public string? RazorpayOrderId { get; set; }
     public string? RazorpayPaymentId { get; set; }
     public string? RazorpayPaymentLinkId { get; set; }
+    /// <summary>razorpay or ablepay. Existing rows stay razorpay.</summary>
+    public string PaymentProvider { get; set; } = PaymentProviders.Razorpay;
+    public string? AblePayOrderId { get; set; }
+    public string? AblePayTransactionId { get; set; }
+    public string? AblePayPaymentMode { get; set; }
+    public string? AblePayPaymentChannel { get; set; }
+    public string? AblePayResponseCode { get; set; }
+    public string? AblePayResponseMessage { get; set; }
     public string? PaymentLinkUrl { get; set; }
     public string? Receipt { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
@@ -57,4 +65,10 @@ public static class CheckoutSessionStatuses
     public const string Failed = "failed";
     public const string Expired = "expired";
     public const string Cancelled = "cancelled";
+}
+
+public static class PaymentProviders
+{
+    public const string Razorpay = "razorpay";
+    public const string AblePay = "ablepay";
 }

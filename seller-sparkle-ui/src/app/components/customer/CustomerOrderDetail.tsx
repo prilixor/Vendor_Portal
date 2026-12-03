@@ -10,7 +10,7 @@ import {
   type CustomerOrderImageApi,
   type CustomerOrderImageRequestApi,
 } from "@/app/services/customerApi";
-import { openRazorpayCheckout } from "@/app/helpers/razorpayCheckout";
+import { openHostedPaymentPage, openRazorpayCheckout } from "@/app/helpers/razorpayCheckout";
 import { customerRefundChip, formatInr } from "@/app/helpers/orderReturn";
 import {
   cancelInfoChip,
@@ -673,6 +673,10 @@ const CustomerOrderDetail = () => {
       const order = data;
       if (!order) throw new Error("Order not loaded.");
       const session = await customerApi.startExtensionPayment(order.id, ext.extensionId);
+      if (session.paymentPageUrl) {
+        await openHostedPaymentPage(session.paymentPageUrl);
+        return;
+      }
       if (!session.razorpayOrderId) throw new Error("Payment could not be started. Please try again.");
       const payment = await openRazorpayCheckout({
         key: session.razorpayKeyId,
@@ -702,6 +706,10 @@ const CustomerOrderDetail = () => {
   const payOrderMut = useMutation({
     mutationFn: async (orderId: string) => {
       const checkout = await customerApi.resumeCheckout(orderId);
+      if (checkout.paymentLinkUrl && !checkout.razorpayOrderId) {
+        await openHostedPaymentPage(checkout.paymentLinkUrl);
+        return;
+      }
       if (!checkout.razorpayOrderId) throw new Error("Payment is no longer available. Please place the order again.");
       const payment = await openRazorpayCheckout({
         key: checkout.razorpayKeyId,

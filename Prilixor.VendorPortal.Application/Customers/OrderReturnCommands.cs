@@ -167,6 +167,7 @@ internal sealed class RefundOrderDepositCommandHandler(
     ICustomerRepository customers,
     IVendorOnboardingRepository vendors,
     IRazorpayPaymentService razorpay,
+    IAblePayPaymentService ablePay,
     IEmailService email,
     ILogger<RefundOrderDepositCommandHandler> logger)
     : ICommandHandler<RefundOrderDepositCommand, OrderReturnDto>
@@ -286,6 +287,7 @@ internal sealed class RefundOrderDepositCommandHandler(
 
         await FinishRefundAsync(order, row, adminUserId, cancellationToken);
         var hasOnline = row.RefundMethod == OrderRefundMethods.Razorpay
+            || row.RefundMethod == OrderRefundMethods.AblePay
             || !string.IsNullOrWhiteSpace(row.RazorpayPaymentId);
         return Result.Success(OrderReturnMapper.ToDto(row, hasOnline));
     }
@@ -316,9 +318,9 @@ internal sealed class RefundOrderDepositCommandHandler(
                 ActionType = "ADMIN_DEPOSIT_REFUND",
                 EntityType = "CustomerOrderReturn",
                 EntityId = row.Id,
-                Notes = row.RefundMethod == OrderRefundMethods.Razorpay
-                    ? $"Refunded deposit {OrderReturnMapper.Money(row.RefundAmount)} for {order.OrderNumber} via Razorpay {row.RazorpayRefundId}."
-                    : $"Marked deposit {OrderReturnMapper.Money(row.RefundAmount)} paid for {order.OrderNumber}. Reference: {row.RefundReference}.",
+                Notes = row.RefundMethod == OrderRefundMethods.Manual
+                    ? $"Marked deposit {OrderReturnMapper.Money(row.RefundAmount)} paid for {order.OrderNumber}. Reference: {row.RefundReference}."
+                    : $"Refunded deposit {OrderReturnMapper.Money(row.RefundAmount)} for {order.OrderNumber} via {row.RefundMethod} {row.RazorpayRefundId}.",
             },
             cancellationToken);
 
@@ -347,16 +349,26 @@ internal sealed class RefundOrderDepositCommandHandler(
             return NoOnlinePayment();
 
         var session = await customers.GetCheckoutSessionByIdAsync(sessionId, cancellationToken);
+        var paymentId = session is null ? null : CheckoutRefunds.PaymentId(session);
         if (session is null
             || session.IsDeleted
             || !string.Equals(session.Status, CheckoutSessionStatuses.Paid, StringComparison.OrdinalIgnoreCase)
             || string.Equals(session.Source, CheckoutSessionSources.RentalExtension, StringComparison.OrdinalIgnoreCase)
-            || string.IsNullOrWhiteSpace(session.RazorpayPaymentId))
+            || string.IsNullOrWhiteSpace(paymentId))
         {
             return NoOnlinePayment();
         }
 
-        if (!razorpay.IsConfigured)
+        var ablePayPayment = CheckoutRefunds.IsAblePay(session);
+        if (ablePayPayment && !ablePay.IsConfigured)
+        {
+            return Result.Failure(new Error(
+                "payments.ablepay_not_configured",
+                "AblePay is not configured, so this refund cannot be sent.",
+                ErrorCategory.Validation));
+        }
+
+        if (!ablePayPayment && !razorpay.IsConfigured)
             return NoOnlinePayment();
 
         var already = await customers.SumRefundedAmountForCheckoutSessionAsync(session.Id, cancellationToken);
@@ -379,17 +391,34 @@ internal sealed class RefundOrderDepositCommandHandler(
 
         try
         {
-            var refundId = await razorpay.RefundPaymentAsync(
-                session.RazorpayPaymentId,
-                paise,
-                new Dictionary<string, string>
-                {
-                    ["orderId"] = order.Id.ToString("N"),
-                    ["orderNumber"] = order.OrderNumber,
-                    ["purpose"] = "deposit_refund",
-                },
-                cancellationToken);
-            ApplyPaid(row, OrderRefundMethods.Razorpay, refundId, session.RazorpayPaymentId, refundId);
+            string refundId;
+            string method;
+            if (ablePayPayment)
+            {
+                refundId = await CheckoutRefunds.RefundAsync(
+                    ablePay,
+                    paymentId,
+                    row.RefundAmount,
+                    $"Deposit refund for {order.OrderNumber}",
+                    cancellationToken);
+                method = OrderRefundMethods.AblePay;
+            }
+            else
+            {
+                refundId = await razorpay.RefundPaymentAsync(
+                    paymentId,
+                    paise,
+                    new Dictionary<string, string>
+                    {
+                        ["orderId"] = order.Id.ToString("N"),
+                        ["orderNumber"] = order.OrderNumber,
+                        ["purpose"] = "deposit_refund",
+                    },
+                    cancellationToken);
+                method = OrderRefundMethods.Razorpay;
+            }
+
+            ApplyPaid(row, method, refundId, paymentId, refundId);
             return Result.Success();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

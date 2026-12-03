@@ -175,6 +175,13 @@ public sealed class CustomerPortalDbContext(DbContextOptions<CustomerPortalDbCon
             entity.Property(x => x.RazorpayOrderId).HasColumnName("razorpay_order_id");
             entity.Property(x => x.RazorpayPaymentId).HasColumnName("razorpay_payment_id");
             entity.Property(x => x.RazorpayPaymentLinkId).HasColumnName("razorpay_payment_link_id");
+            entity.Property(x => x.PaymentProvider).HasColumnName("payment_provider").HasMaxLength(20);
+            entity.Property(x => x.AblePayOrderId).HasColumnName("ablepay_order_id").HasMaxLength(30);
+            entity.Property(x => x.AblePayTransactionId).HasColumnName("ablepay_transaction_id").HasMaxLength(40);
+            entity.Property(x => x.AblePayPaymentMode).HasColumnName("ablepay_payment_mode").HasMaxLength(40);
+            entity.Property(x => x.AblePayPaymentChannel).HasColumnName("ablepay_payment_channel").HasMaxLength(40);
+            entity.Property(x => x.AblePayResponseCode).HasColumnName("ablepay_response_code").HasMaxLength(10);
+            entity.Property(x => x.AblePayResponseMessage).HasColumnName("ablepay_response_message").HasMaxLength(255);
             entity.Property(x => x.PaymentLinkUrl).HasColumnName("payment_link_url");
             entity.Property(x => x.Receipt).HasColumnName("receipt");
             entity.Property(x => x.PaidAt).HasColumnName("paid_at");

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
@@ -9,7 +9,7 @@ import { TablePagination } from "@/app/components/shared/TablePagination";
 import { ListingThumb } from "@/app/components/shared/ListingThumb";
 import { toast } from "sonner";
 import { useAuth } from "@/app/guards/AuthContext";
-import { openRazorpayCheckout } from "@/app/helpers/razorpayCheckout";
+import { openHostedPaymentPage, openRazorpayCheckout } from "@/app/helpers/razorpayCheckout";
 import { formatCustomerOrderStatusTitle, formatCustomerOrderStatusLabel, formatOrderTypeLabel, orderStatusBadgeSizeClass } from "@/app/helpers/orderStatus";
 import { cn, resolveItemImageUrl } from "@/app/helpers/utils";
 import { customerRefundChip } from "@/app/helpers/orderReturn";
@@ -127,6 +127,19 @@ const CustomerOrders = () => {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const paymentNoticeShown = useRef(false);
+  useEffect(() => {
+    const payment = searchParams.get("payment");
+    if (payment !== "success" && payment !== "failed") return;
+    if (!paymentNoticeShown.current) {
+      paymentNoticeShown.current = true;
+      if (payment === "success") toast.success("Payment successful. Your order was sent to vendors.");
+      else toast.error("Payment was not completed. You can pay again from this list.");
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("payment");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const initialStatus = searchParams.get("status") as StatusFilter;
   
   const [searchInput, setSearchInput] = useState("");
@@ -209,6 +222,10 @@ const CustomerOrders = () => {
   const payMut = useMutation({
     mutationFn: async (orderId: string) => {
       const checkout = await customerApi.resumeCheckout(orderId);
+      if (checkout.paymentLinkUrl && !checkout.razorpayOrderId) {
+        await openHostedPaymentPage(checkout.paymentLinkUrl);
+        return;
+      }
       if (!checkout.razorpayOrderId) throw new Error("Payment is no longer available. Please place the order again.");
       const payment = await openRazorpayCheckout({
         key: checkout.razorpayKeyId,

@@ -44,5 +44,6 @@ public static class OrderReturnStatuses
 public static class OrderRefundMethods
 {
     public const string Razorpay = "razorpay";
+    public const string AblePay = "ablepay";
     public const string Manual = "manual";
 }

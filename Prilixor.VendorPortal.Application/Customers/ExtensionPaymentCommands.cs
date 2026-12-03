@@ -1,5 +1,6 @@
 using System.Globalization;
 using MediatR;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Prilixor.Shared.Abstractions.CQRS;
 using Prilixor.Shared.Models;
@@ -99,18 +100,21 @@ public sealed record ExtensionPaymentDto(
     decimal Amount,
     string Currency,
     Guid ExtensionId,
-    Guid OrderId);
+    Guid OrderId,
+    string? PaymentPageUrl = null);
 
 public sealed record StartExtensionPaymentCommand(Guid CustomerId, Guid OrderId, Guid ExtensionId) : ICommand<ExtensionPaymentDto>;
 
 internal sealed class StartExtensionPaymentCommandHandler(
     ICustomerRepository customers,
     IRazorpayPaymentService razorpay,
+    IAblePayPaymentService ablePay,
+    IConfiguration configuration,
     ILogger<StartExtensionPaymentCommandHandler> logger) : ICommandHandler<StartExtensionPaymentCommand, ExtensionPaymentDto>
 {
     public async Task<Result<ExtensionPaymentDto>> Handle(StartExtensionPaymentCommand request, CancellationToken cancellationToken)
     {
-        if (!razorpay.IsConfigured)
+        if (!ablePay.IsConfigured && !razorpay.IsConfigured)
         {
             return Result.Failure<ExtensionPaymentDto>(new Error(
                 "payments.razorpay_not_configured",
@@ -146,10 +150,18 @@ internal sealed class StartExtensionPaymentCommandHandler(
         if (existing is not null
             && existing.CustomerId == request.CustomerId
             && existing.Amount == extension.TotalAmount
-            && string.Equals(existing.Source, CheckoutSessionSources.RentalExtension, StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(existing.RazorpayOrderId))
+            && string.Equals(existing.Source, CheckoutSessionSources.RentalExtension, StringComparison.OrdinalIgnoreCase))
         {
-            return Result.Success(ToDto(existing, razorpay.KeyId, extension.Id, request.OrderId));
+            if (ablePay.IsConfigured)
+            {
+                var reopened = await OpenAblePayAsync(existing, row.Order.CustomerAddressId, extension.AdditionalDays, cancellationToken);
+                if (!reopened.IsSuccess)
+                    return Result.Failure<ExtensionPaymentDto>(reopened.Errors);
+                return Result.Success(ToDto(existing, string.Empty, extension.Id, request.OrderId));
+            }
+
+            if (!string.IsNullOrWhiteSpace(existing.RazorpayOrderId))
+                return Result.Success(ToDto(existing, razorpay.KeyId, extension.Id, request.OrderId));
         }
 
         var sessionId = Guid.NewGuid();
@@ -177,6 +189,20 @@ internal sealed class StartExtensionPaymentCommandHandler(
 
         try
         {
+            if (ablePay.IsConfigured)
+            {
+                var opened = await OpenAblePayAsync(session, row.Order.CustomerAddressId, extension.AdditionalDays, cancellationToken);
+                if (!opened.IsSuccess)
+                {
+                    session.Status = CheckoutSessionStatuses.Failed;
+                    await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
+                    await customers.SaveChangesAsync(cancellationToken);
+                    return Result.Failure<ExtensionPaymentDto>(opened.Errors);
+                }
+
+                return Result.Success(ToDto(session, string.Empty, extension.Id, request.OrderId));
+            }
+
             var rzOrder = await razorpay.CreateOrderAsync(amountPaise, "INR", receipt, notes, cancellationToken);
             session.RazorpayOrderId = rzOrder.OrderId;
             await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
@@ -185,19 +211,62 @@ internal sealed class StartExtensionPaymentCommandHandler(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to create Razorpay order for extension {ExtensionId}", extension.Id);
+            logger.LogError(ex, "Failed to create extension payment for {ExtensionId}", extension.Id);
             session.Status = CheckoutSessionStatuses.Failed;
             await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
             await customers.SaveChangesAsync(cancellationToken);
             return Result.Failure<ExtensionPaymentDto>(new Error(
                 "payments.razorpay_create_failed",
-                "Unable to start payment. Please try again.",
+                AblePayCheckoutStart.StartFailureMessage(ex),
+                ErrorCategory.Validation));
+        }
+    }
+
+    private async Task<Result> OpenAblePayAsync(
+        CustomerCheckoutSession session,
+        Guid? addressId,
+        int additionalDays,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var started = await AblePayCheckoutStart.CreateAsync(
+                ablePay,
+                customers,
+                configuration,
+                session,
+                addressId,
+                $"BlinksMed rental extension ({additionalDays} days)",
+                cancellationToken);
+            if (!started.IsSuccess)
+                return Result.Failure(started.Errors);
+
+            await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
+            await customers.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Failed to open AblePay for extension session {SessionId}", session.Id);
+            return Result.Failure(new Error(
+                "payments.ablepay_create_failed",
+                AblePayCheckoutStart.StartFailureMessage(ex),
                 ErrorCategory.Validation));
         }
     }
 
     private static ExtensionPaymentDto ToDto(CustomerCheckoutSession session, string keyId, Guid extensionId, Guid orderId) =>
-        new(session.Id, keyId, session.RazorpayOrderId, session.Amount, session.Currency, extensionId, orderId);
+        new(
+            session.Id,
+            keyId,
+            session.RazorpayOrderId,
+            session.Amount,
+            session.Currency,
+            extensionId,
+            orderId,
+            string.Equals(session.PaymentProvider, PaymentProviders.AblePay, StringComparison.OrdinalIgnoreCase)
+                ? session.PaymentLinkUrl
+                : null);
 }
 
 public sealed record VerifyExtensionPaymentCommand(

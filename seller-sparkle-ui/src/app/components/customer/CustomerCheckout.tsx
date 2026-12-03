@@ -5,7 +5,7 @@ import { customerApi } from "@/app/services/customerApi";
 import type { PlaceCustomerOrdersResultApi } from "@/app/services/customerApi";
 import { estimateCartLineRent, useCart } from "@/app/contexts/CartContext";
 import { useAuth } from "@/app/guards/AuthContext";
-import { openRazorpayCheckout } from "@/app/helpers/razorpayCheckout";
+import { openHostedPaymentPage, openRazorpayCheckout } from "@/app/helpers/razorpayCheckout";
 import { Button } from "@/app/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/app/components/ui/card";
 import { Label } from "@/app/components/ui/label";
@@ -210,6 +210,14 @@ const CustomerCheckout = () => {
             uploadErrors.push(order.orderNumber);
           }
         }
+      }
+
+      if (checkout.paymentLinkUrl && !checkout.razorpayOrderId) {
+        clear();
+        queryClient.invalidateQueries({ queryKey: ["customer-orders"] });
+        queryClient.invalidateQueries({ queryKey: ["customer-order-summaries"] });
+        await openHostedPaymentPage(checkout.paymentLinkUrl);
+        return { checkout, paid: false as const, uploadErrors };
       }
 
       if (!checkout.razorpayOrderId) {

@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Prilixor.Shared.Abstractions.CQRS;
 using Prilixor.Shared.Models;
@@ -135,7 +136,9 @@ public sealed record ResumeCustomerCheckoutQuery(Guid CustomerId, Guid OrderId) 
 
 internal sealed class ResumeCustomerCheckoutQueryHandler(
     ICustomerRepository customers,
-    IRazorpayPaymentService razorpay)
+    IRazorpayPaymentService razorpay,
+    IAblePayPaymentService ablePay,
+    IConfiguration configuration)
     : IQueryHandler<ResumeCustomerCheckoutQuery, CustomerCheckoutDto>
 {
     public async Task<Result<CustomerCheckoutDto>> Handle(ResumeCustomerCheckoutQuery request, CancellationToken cancellationToken)
@@ -151,10 +154,50 @@ internal sealed class ResumeCustomerCheckoutQueryHandler(
         var session = await customers.GetCheckoutSessionByIdAsync(order.CheckoutSessionId.Value, cancellationToken);
         if (session is null
             || session.CustomerId != request.CustomerId
-            || !string.Equals(session.Status, CheckoutSessionStatuses.Created, StringComparison.OrdinalIgnoreCase)
-            || string.IsNullOrWhiteSpace(session.RazorpayOrderId))
+            || !string.Equals(session.Status, CheckoutSessionStatuses.Created, StringComparison.OrdinalIgnoreCase))
             return Result.Failure<CustomerCheckoutDto>(new Error(
                 "payments.session_closed", "This payment is no longer available. Please place the order again.", ErrorCategory.Validation));
+
+        if (string.Equals(session.PaymentProvider, PaymentProviders.AblePay, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!ablePay.IsConfigured)
+            {
+                return Result.Failure<CustomerCheckoutDto>(new Error(
+                    "payments.ablepay_not_configured",
+                    "Payment gateway is not configured. Contact support.",
+                    ErrorCategory.Validation));
+            }
+
+            try
+            {
+                var started = await AblePayCheckoutStart.CreateAsync(
+                    ablePay,
+                    customers,
+                    configuration,
+                    session,
+                    order.CustomerAddressId,
+                    "BlinksMed order payment",
+                    cancellationToken);
+                if (!started.IsSuccess)
+                    return Result.Failure<CustomerCheckoutDto>(started.Errors);
+
+                await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
+                await customers.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                var detail = AblePayCheckoutStart.StartFailureMessage(ex);
+                return Result.Failure<CustomerCheckoutDto>(new Error(
+                    "payments.ablepay_create_failed",
+                    detail,
+                    ErrorCategory.Validation));
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(session.RazorpayOrderId))
+        {
+            return Result.Failure<CustomerCheckoutDto>(new Error(
+                "payments.session_closed", "This payment is no longer available. Please place the order again.", ErrorCategory.Validation));
+        }
 
         var orders = new List<CustomerOrderDto>();
         foreach (var o in await customers.GetOrdersByCheckoutSessionIdAsync(session.Id, cancellationToken))

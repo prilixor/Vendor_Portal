@@ -2278,7 +2278,7 @@ public sealed class CustomerRepository(
             ? []
             : await customerDb.CustomerCheckoutSessions.AsNoTracking()
                 .Where(s => sessionIds.Contains(s.Id) && !s.IsDeleted)
-                .Select(s => new { s.Id, s.Status, s.Source, s.RazorpayPaymentId })
+                .Select(s => new { s.Id, s.Status, s.Source, s.PaymentProvider, s.RazorpayPaymentId, s.AblePayTransactionId })
                 .ToListAsync(cancellationToken);
 
         var sessionById = sessions.ToDictionary(s => s.Id);
@@ -2290,9 +2290,12 @@ public sealed class CustomerRepository(
             if (sessionIdByOrder.TryGetValue(row.CustomerRentalOrderId, out var sessionId)
                 && sessionById.TryGetValue(sessionId, out var session))
             {
+                var capturedId = string.Equals(session.PaymentProvider, PaymentProviders.AblePay, StringComparison.OrdinalIgnoreCase)
+                    ? session.AblePayTransactionId
+                    : session.RazorpayPaymentId;
                 hasOnline = string.Equals(session.Status, CheckoutSessionStatuses.Paid, StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(session.Source, CheckoutSessionSources.RentalExtension, StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(session.RazorpayPaymentId);
+                    && !string.IsNullOrWhiteSpace(capturedId);
             }
 
             var imageUrls = OrderReturns.ReadImagePaths(row.DamageImagePaths)
@@ -3622,6 +3625,11 @@ public sealed class CustomerRepository(
         customerDb.CustomerCheckoutSessions
             .Include(x => x.SessionOrders)
             .FirstOrDefaultAsync(x => x.RazorpayOrderId == razorpayOrderId && !x.IsDeleted, cancellationToken);
+
+    public Task<CustomerCheckoutSession?> GetCheckoutSessionByAblePayOrderIdAsync(string ablePayOrderId, CancellationToken cancellationToken) =>
+        customerDb.CustomerCheckoutSessions
+            .Include(x => x.SessionOrders)
+            .FirstOrDefaultAsync(x => x.AblePayOrderId == ablePayOrderId && !x.IsDeleted, cancellationToken);
 
     public Task<CustomerCheckoutSession?> GetCheckoutSessionByPaymentLinkIdAsync(string paymentLinkId, CancellationToken cancellationToken) =>
         customerDb.CustomerCheckoutSessions

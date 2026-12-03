@@ -88,6 +88,12 @@ namespace Prilixor.VendorPortal.Infrastructure
             });
             services.AddScoped<IRazorpayPaymentService, RazorpayPaymentService>();
 
+            services.AddHttpClient("AblePay", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+            });
+            services.AddScoped<IAblePayPaymentService, AblePayPaymentService>();
+
             // Configure Cashfree Verification Suite (Secure ID)
             services.Configure<CashfreeOptions>(configuration.GetSection(CashfreeOptions.SectionName));
             services.AddHttpClient("Cashfree", client =>
@@ -180,6 +186,9 @@ namespace Prilixor.VendorPortal.Infrastructure
 
             services.Configure<RazorpayOptions>(
                 configuration.GetSection(RazorpayOptions.SectionName));
+
+            services.Configure<AblePayOptions>(
+                configuration.GetSection(AblePayOptions.SectionName));
 
             services.Configure<OrderImageRequestOptions>(
                 configuration.GetSection(OrderImageRequestOptions.SectionName));

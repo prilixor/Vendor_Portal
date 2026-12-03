@@ -41,6 +41,12 @@ export function loadRazorpayScript(): Promise<void> {
   return razorpayScriptPromise;
 }
 
+/** Sends the browser to a hosted payment page. The promise stays open until the page unloads. */
+export function openHostedPaymentPage(url: string): Promise<void> {
+  window.location.assign(url);
+  return new Promise(() => {});
+}
+
 export async function openRazorpayCheckout(options: {
   key: string;
   amountPaise: number;
