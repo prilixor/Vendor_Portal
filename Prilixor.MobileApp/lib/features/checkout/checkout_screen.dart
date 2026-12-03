@@ -23,6 +23,9 @@ import '../../core/models/order_quote_model.dart';
 import '../../core/utils/gst_label.dart';
 import '../../core/utils/rental_period.dart';
 import '../profile/addresses_screen.dart';
+import '../dashboard/customer_dashboard.dart';
+import '../../shared/utils/hosted_payment_page.dart';
+import '../../shared/utils/hosted_payment_result.dart';
 /// Temporary: hide Vendor pickup from checkout UI (keep code for later).
 const bool kShowVendorPickupOption = false;
 
@@ -163,6 +166,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         backgroundColor: Colors.orangeAccent,
       ),
     );
+  }
+
+  void _finishHostedCheckout(HostedPaymentOutcome outcome) {
+    if (!mounted) return;
+    setState(() => _isProcessingCheckout = false);
+    final message = switch (outcome) {
+      HostedPaymentOutcome.success => 'Payment successful. Your order was sent to vendors.',
+      HostedPaymentOutcome.failed => 'Payment was not completed. You can pay again from this list.',
+      HostedPaymentOutcome.closed =>
+        'Payment not completed. Your order is saved as Payment pending. Tap Pay now to finish it.',
+    };
+    final color = outcome == HostedPaymentOutcome.success ? Colors.green : Colors.orangeAccent;
+    CustomerDashboard.openOrdersTab(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = CustomerDashboard.navigationKey.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: color, duration: const Duration(seconds: 6)),
+      );
+    });
   }
 
   void _handleExternalWallet(ExternalWalletResponse response) {
@@ -910,16 +933,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  if (quote.razorpayTestMode) ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFCD34D)),
+                  if (quote.ablePayTestMode) ...[
+                    _testPaymentNote(
+                      const Text.rich(
+                        TextSpan(
+                          style: TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF451A03)),
+                          children: [
+                            TextSpan(
+                              text: 'Test payment. No real money is charged.\n',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            TextSpan(
+                              text: 'On the payment page choose Netbanking, then Demo Netbanking, then Success.',
+                            ),
+                          ],
+                        ),
                       ),
-                      child: const Text.rich(
+                    ),
+                    const SizedBox(height: 12),
+                  ] else if (quote.razorpayTestMode) ...[
+                    _testPaymentNote(
+                      const Text.rich(
                         TextSpan(
                           style: TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF451A03)),
                           children: [
@@ -982,7 +1016,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             discountCode: _appliedDiscountCode,
                           );
 
-                          if (!mounted) return;
+                          if (!context.mounted) return;
                           if (session == null) {
                             setState(() => _isProcessingCheckout = false);
                             if (provider.errorMessage != null) {
@@ -995,13 +1029,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                           _activeCheckoutSessionId = session.checkoutSessionId;
 
+                          if (session.opensHostedPayment) {
+                            Provider.of<CartProvider>(context, listen: false).clearCart();
+                            Provider.of<OrderProvider>(context, listen: false).fetchOrders(silent: true);
+                            final outcome = await openHostedPaymentPage(context, session.paymentLinkUrl!.trim());
+                            if (!context.mounted) return;
+                            _finishHostedCheckout(outcome);
+                            return;
+                          }
+
+                          final razorpayOrderId = (session.razorpayOrderId ?? '').trim();
+                          if (razorpayOrderId.isEmpty) {
+                            setState(() => _isProcessingCheckout = false);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Payment could not be started. Please try again.'),
+                                backgroundColor: Colors.redAccent,
+                              ),
+                            );
+                            return;
+                          }
+
                           final amountPaise = (session.amount * 100).round();
                           if (kIsWeb) {
                             await openRazorpayWeb(
                               key: session.razorpayKeyId,
                               amountPaise: amountPaise,
                               currency: session.currency,
-                              orderId: session.razorpayOrderId ?? '',
+                              orderId: razorpayOrderId,
                               name: 'BlinksMed',
                               description: 'Pay for ${session.orders.length} order(s)',
                               email: '',
@@ -1025,7 +1080,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               'currency': session.currency,
                               'name': 'BlinksMed',
                               'description': 'Pay for ${session.orders.length} order(s)',
-                              'order_id': session.razorpayOrderId,
+                              'order_id': razorpayOrderId,
                               'theme': {'color': AppTheme.razorpayThemeColor},
                             };
 
@@ -1038,12 +1093,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           }
                         },
                   child: provider.isPlacingOrder || _isProcessingCheckout
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'Place Order',
+                      ? const Text(
+                          'Processing payment…',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                        )
+                      : Text(
+                          'Pay ₹${quote.totalAmount.toStringAsFixed(0)}',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                quote.ablePayTestMode
+                    ? 'Secure payment. Orders are sent to vendors after payment succeeds.'
+                    : 'Secure payment via Razorpay. Orders are sent to vendors after payment succeeds.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.textMuted, fontSize: 12),
               ),
                 ],
               ),
@@ -1052,6 +1118,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
               ],
             ),
+    );
+  }
+
+  Widget _testPaymentNote(Widget child) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFCD34D)),
+      ),
+      child: child,
     );
   }
 

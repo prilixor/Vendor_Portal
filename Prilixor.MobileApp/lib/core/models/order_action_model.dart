@@ -82,6 +82,7 @@ class ExtensionPaymentSession {
   final String checkoutSessionId;
   final String razorpayKeyId;
   final String? razorpayOrderId;
+  final String? paymentPageUrl;
   final double amount;
   final String currency;
 
@@ -89,15 +90,20 @@ class ExtensionPaymentSession {
     required this.checkoutSessionId,
     required this.razorpayKeyId,
     this.razorpayOrderId,
+    this.paymentPageUrl,
     required this.amount,
     required this.currency,
   });
+
+  /// AblePay sends the customer to this page. Prefer it over a Razorpay order id.
+  bool get opensHostedPayment => (paymentPageUrl ?? '').trim().isNotEmpty;
 
   factory ExtensionPaymentSession.fromJson(Map<String, dynamic> json) {
     return ExtensionPaymentSession(
       checkoutSessionId: json['checkoutSessionId']?.toString() ?? '',
       razorpayKeyId: json['razorpayKeyId']?.toString() ?? '',
       razorpayOrderId: json['razorpayOrderId']?.toString(),
+      paymentPageUrl: json['paymentPageUrl']?.toString(),
       amount: (json['amount'] as num?)?.toDouble() ?? 0,
       currency: json['currency']?.toString() ?? 'INR',
     );

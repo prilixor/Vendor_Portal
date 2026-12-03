@@ -135,10 +135,7 @@ internal static class PaymentInvoiceMailer
             var title = row?.Listing?.ListingTitle;
             if (!string.IsNullOrWhiteSpace(row?.VariantDescription))
                 title = string.IsNullOrWhiteSpace(title) ? row!.VariantDescription : $"{title} ({row.VariantDescription})";
-            var vendor = row?.Listing?.Vendor?.Profile?.BusinessName;
-            if (string.IsNullOrWhiteSpace(vendor))
-                vendor = row?.Listing?.Vendor?.Email;
-            lines.Add(InvoiceLine.FromOrder(source, title, vendor));
+            lines.Add(InvoiceLine.FromOrder(source, title, null));
 
             if (address is null && source.CustomerAddressId is Guid addressId)
                 address = await customers.GetCustomerAddressByIdAsync(source.CustomerId, addressId, cancellationToken);
@@ -199,11 +196,7 @@ internal static class PaymentInvoiceMailer
         var title = row?.Listing?.ListingTitle;
         if (!string.IsNullOrWhiteSpace(row?.VariantDescription))
             title = string.IsNullOrWhiteSpace(title) ? row!.VariantDescription : $"{title} ({row.VariantDescription})";
-        var vendor = row?.Listing?.Vendor?.Profile?.BusinessName;
-        if (string.IsNullOrWhiteSpace(vendor))
-            vendor = row?.Listing?.Vendor?.Email;
-
-        var line = InvoiceLine.FromExtension(order, extension, title, vendor);
+        var line = InvoiceLine.FromExtension(order, extension, title, null);
         var paidAt = session.PaidAt ?? DateTimeOffset.UtcNow;
         var invoiceNo = InvoiceNumber("INV-EXT", paidAt, extension.Id);
         var model = new InvoiceDocument(
@@ -593,8 +586,6 @@ internal static class PaymentInvoiceMailer
             {
                 sb.AppendLine($"{line.Title} ({line.OrderNumber})");
                 sb.AppendLine($"{line.Kind} · Qty {line.Quantity} · {line.Period}");
-                if (!string.IsNullOrWhiteSpace(line.VendorName))
-                    sb.AppendLine($"Fulfilled by: {line.VendorName}");
                 if (line.ExtensionNote is not null)
                     sb.AppendLine(line.ExtensionNote);
                 AppendPlainMoney(sb, "Product amount", line.ProductAmount);
@@ -709,13 +700,6 @@ internal static class PaymentInvoiceMailer
             sb.Append("</div><div style=\"font-size:13px;color:#3d4a5c;margin-top:4px;\">");
             sb.Append(E(line.Period));
             sb.Append("</div>");
-            if (!string.IsNullOrWhiteSpace(line.VendorName))
-            {
-                sb.Append("<div style=\"font-size:12px;color:#5c6b7a;margin-top:3px;\">Fulfilled by ");
-                sb.Append(E(line.VendorName));
-                sb.Append("</div>");
-            }
-
             if (line.ExtensionNote is not null)
             {
                 sb.Append("<div style=\"margin-top:8px;background:#fff7e8;border-radius:8px;padding:8px 10px;font-size:13px;color:#7a4b00;\">");

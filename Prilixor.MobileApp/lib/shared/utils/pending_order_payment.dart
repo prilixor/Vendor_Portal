@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../core/providers/checkout_provider.dart';
 import '../../core/theme.dart';
+import 'hosted_payment_page.dart';
+import 'hosted_payment_result.dart';
 import 'razorpay_web_checkout.dart';
 
 /// "Pay now" for an order whose payment window was closed (status: Payment pending).
-/// Reopens Razorpay for the same order, then verifies the payment. Unpaid orders expire
-/// on their own, so this only works until then.
+/// Opens the hosted payment page when the API returns one, otherwise Razorpay.
+/// Unpaid orders expire on their own, so this only works until then.
 ///
 /// Create one per screen, call [dispose] from the screen's dispose.
 class PendingOrderPayment {
@@ -43,7 +45,31 @@ class PendingOrderPayment {
       _busy = false;
       return;
     }
-    if (session == null || (session.razorpayOrderId ?? '').isEmpty) {
+    if (session == null) {
+      _busy = false;
+      _toast(
+        provider.errorMessage ?? 'Payment is no longer available. Please place the order again.',
+        Colors.redAccent,
+      );
+      return;
+    }
+
+    if (session.opensHostedPayment) {
+      final outcome = await openHostedPaymentPage(context, session.paymentLinkUrl!.trim());
+      _finish();
+      if (!context.mounted) return;
+      if (outcome == HostedPaymentOutcome.success) {
+        _toast('Payment successful. Your order was sent to vendors.', Colors.green);
+        onPaid();
+      } else if (outcome == HostedPaymentOutcome.failed) {
+        _toast('Payment was not completed. You can pay again from this list.', Colors.orangeAccent);
+      } else {
+        _toast('Payment was not completed. You can tap Pay now again.', Colors.orangeAccent);
+      }
+      return;
+    }
+
+    if ((session.razorpayOrderId ?? '').trim().isEmpty) {
       _busy = false;
       _toast(
         provider.errorMessage ?? 'Payment is no longer available. Please place the order again.',

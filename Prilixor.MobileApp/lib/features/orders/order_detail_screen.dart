@@ -7,6 +7,8 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../shared/utils/razorpay_web_checkout.dart';
 import '../../shared/utils/pending_order_payment.dart';
+import '../../shared/utils/hosted_payment_page.dart';
+import '../../shared/utils/hosted_payment_result.dart';
 import '../../core/theme.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/order_detail_provider.dart';
@@ -120,7 +122,38 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> with WidgetsBindi
     setState(() => _payingExtension = true);
     final session = await provider.startExtensionPayment(orderId, ext.extensionId);
     if (!mounted) return;
-    if (session == null || (session.razorpayOrderId ?? '').isEmpty) {
+    if (session == null) {
+      setState(() => _payingExtension = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(provider.errorMessage ?? 'Unable to start the extension payment.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    if (session.opensHostedPayment) {
+      final outcome = await openHostedPaymentPage(context, session.paymentPageUrl!.trim());
+      if (!mounted) return;
+      setState(() => _payingExtension = false);
+      final paid = outcome == HostedPaymentOutcome.success;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(paid
+              ? 'Extension paid. The new end date is now on this product.'
+              : 'Payment was not completed. You can pay again from this page.'),
+          backgroundColor: paid ? Colors.green : Colors.orangeAccent,
+        ),
+      );
+      if (paid) {
+        Provider.of<OrderProvider>(context, listen: false).fetchOrders(silent: true);
+        _refreshLive(silent: true);
+      }
+      return;
+    }
+
+    if ((session.razorpayOrderId ?? '').trim().isEmpty) {
       setState(() => _payingExtension = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

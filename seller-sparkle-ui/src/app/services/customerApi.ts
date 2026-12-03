@@ -207,6 +207,7 @@ export interface CustomerOrderQuoteApi {
     savingsAmount: number;
   }>;
   razorpayTestMode?: boolean;
+  ablePayTestMode?: boolean;
 }
 
 export interface CustomerOrderApi {

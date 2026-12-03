@@ -293,7 +293,8 @@ class CheckoutProvider extends ChangeNotifier {
           }
         }
 
-        if (session.orders.isNotEmpty && session.razorpayOrderId != null && session.razorpayOrderId!.isNotEmpty) {
+        if (session.orders.isNotEmpty &&
+            (session.opensHostedPayment || (session.razorpayOrderId ?? '').trim().isNotEmpty)) {
           return session;
         }
 

@@ -19,6 +19,13 @@ class CheckoutSessionModel {
     required this.failedLines,
   });
 
+  /// New payments open the hosted page. Older unpaid orders still have a Razorpay id.
+  bool get opensHostedPayment {
+    final link = (paymentLinkUrl ?? '').trim();
+    final razorpayId = (razorpayOrderId ?? '').trim();
+    return link.isNotEmpty && razorpayId.isEmpty;
+  }
+
   factory CheckoutSessionModel.fromJson(Map<String, dynamic> json) {
     final rawOrders = json['orders'] as List<dynamic>? ?? [];
     final rawFailed = json['failedLines'] as List<dynamic>? ?? [];

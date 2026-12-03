@@ -26,11 +26,18 @@ class CustomerDashboard extends StatefulWidget {
   static _CustomerDashboardState? _activeInstance;
 
   static const cartTabIndex = 1;
+  static const ordersTabIndex = 2;
 
   /// Pop nested routes (e.g. product detail) and open the Cart tab.
   static void openCartTab(BuildContext context) {
     Navigator.of(context).popUntil((route) => route.isFirst);
     WidgetsBinding.instance.addPostFrameCallback((_) => _switchToCartTab());
+  }
+
+  /// Pop nested routes and open Orders. Used after a hosted payment, matching the website return.
+  static void openOrdersTab(BuildContext context) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _switchToOrdersTab());
   }
 
   static void _switchToCartTab() {
@@ -42,6 +49,15 @@ class CustomerDashboard extends StatefulWidget {
     _activeInstance?.showCartTab();
   }
 
+  static void _switchToOrdersTab() {
+    final fromKey = navigationKey.currentState;
+    if (fromKey is _CustomerDashboardState) {
+      fromKey.showOrdersTab();
+      return;
+    }
+    _activeInstance?.showOrdersTab();
+  }
+
   @override
   State<CustomerDashboard> createState() => _CustomerDashboardState();
 }
@@ -51,10 +67,11 @@ class _CustomerDashboardState extends State<CustomerDashboard> with WidgetsBindi
   Timer? _pollTimer;
   bool _isCheckingPhone = false;
 
-  static const _ordersTab = 2;
   static const _alertsTab = 3;
 
   void showCartTab() => _onTabTapped(CustomerDashboard.cartTabIndex);
+
+  void showOrdersTab() => _onTabTapped(CustomerDashboard.ordersTabIndex);
 
   @override
   void initState() {
@@ -149,7 +166,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> with WidgetsBindi
     setState(() => _currentIndex = index);
     if (!_isLoggedIn) return;
     // IndexedStack keeps tabs alive — re-fetch when opening Orders / Alerts.
-    if (index == _ordersTab) {
+    if (index == CustomerDashboard.ordersTabIndex) {
       Provider.of<OrderProvider>(context, listen: false).fetchOrders(silent: true);
       Provider.of<NotificationProvider>(context, listen: false).fetchNotifications(silent: true);
     } else if (index == _alertsTab) {

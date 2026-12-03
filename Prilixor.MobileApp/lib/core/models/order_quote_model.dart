@@ -54,6 +54,7 @@ class OrderQuoteModel {
   final List<GstLineModel> gstLines;
   final List<BuySuggestionModel> buySuggestions;
   final bool razorpayTestMode;
+  final bool ablePayTestMode;
 
   OrderQuoteModel({
     required this.subtotalAmount,
@@ -71,6 +72,7 @@ class OrderQuoteModel {
     this.gstLines = const [],
     this.buySuggestions = const [],
     this.razorpayTestMode = false,
+    this.ablePayTestMode = false,
   });
 
   factory OrderQuoteModel.fromJson(Map<String, dynamic> json) {
@@ -99,6 +101,7 @@ class OrderQuoteModel {
       gstLines: gstLines,
       buySuggestions: suggestions,
       razorpayTestMode: json['razorpayTestMode'] == true,
+      ablePayTestMode: json['ablePayTestMode'] == true,
     );
   }
 }

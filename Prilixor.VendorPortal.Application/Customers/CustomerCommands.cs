@@ -675,6 +675,7 @@ public sealed record CustomerOrderQuoteDto(
     decimal TotalAmount,
     List<CustomerBuySuggestionDto> BuySuggestions,
     bool RazorpayTestMode = false,
+    bool AblePayTestMode = false,
     List<CustomerGstLineDto>? GstLines = null,
     decimal DiscountAmount = 0,
     string? DiscountCode = null,
@@ -1080,7 +1081,8 @@ internal sealed class QuoteCustomerOrdersCommandHandler(
     IVendorOnboardingRepository vendors,
     IDiscountCodeRepository discountCodes,
     IOptions<CustomerPricingOptions> pricingOptions,
-    IOptions<RazorpayOptions> razorpayOptions)
+    IOptions<RazorpayOptions> razorpayOptions,
+    IAblePayPaymentService ablePay)
     : IQueryHandler<QuoteCustomerOrdersCommand, CustomerOrderQuoteDto>
 {
     public async Task<Result<CustomerOrderQuoteDto>> Handle(QuoteCustomerOrdersCommand request, CancellationToken cancellationToken)
@@ -1295,7 +1297,8 @@ internal sealed class QuoteCustomerOrdersCommandHandler(
             decimal.Round(gstAmount, 2, MidpointRounding.AwayFromZero),
             decimal.Round(subtotalAmount - discountAmount + depositAmount + serviceFeeAmount + gstAmount, 2, MidpointRounding.AwayFromZero),
             buySuggestions,
-            razorpayOptions.Value.KeyId.Trim().StartsWith("rzp_test_", StringComparison.OrdinalIgnoreCase),
+            !ablePay.IsConfigured && razorpayOptions.Value.KeyId.Trim().StartsWith("rzp_test_", StringComparison.OrdinalIgnoreCase),
+            ablePay.IsConfigured && string.Equals(ablePay.Mode, "TEST", StringComparison.OrdinalIgnoreCase),
             gstLines,
             discountAmount,
             decision.Applied ? decision.Code : null,

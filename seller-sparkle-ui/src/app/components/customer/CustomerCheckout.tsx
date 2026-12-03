@@ -790,7 +790,14 @@ const CustomerCheckout = () => {
               ) : null}
             </div>
 
-            {quote?.razorpayTestMode ? (
+            {quote?.ablePayTestMode ? (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
+                <p className="font-semibold">Test payment. No real money is charged.</p>
+                <p className="mt-1">
+                  On the payment page choose Netbanking, then Demo Netbanking, then Success.
+                </p>
+              </div>
+            ) : quote?.razorpayTestMode ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
                 <p className="font-semibold">Test payment. No real money is charged.</p>
                 <p className="mt-1">
@@ -825,7 +832,9 @@ const CustomerCheckout = () => {
               )}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Secure payment via Razorpay. Orders are sent to vendors after payment succeeds.
+              {quote?.ablePayTestMode
+                ? "Secure payment. Orders are sent to vendors after payment succeeds."
+                : "Secure payment via Razorpay. Orders are sent to vendors after payment succeeds."}
             </p>
           </CardContent>
         </Card>
