@@ -13,6 +13,7 @@ import 'shared/widgets/offline_banner.dart';
 import 'shared/widgets/brand_splash.dart';
 import 'shared/widgets/brand_page_loader.dart';
 import 'shared/widgets/legal_reconsent_gate.dart';
+import 'shared/utils/payment_return_query.dart';
 
 import 'core/providers/product_provider.dart';
 import 'core/providers/checkout_provider.dart';
@@ -125,6 +126,8 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
+    final payment = Uri.base.queryParameters['payment'];
+    clearPaymentQuery();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final auth = Provider.of<AuthProvider>(context, listen: false);
       final ok = await auth.tryRestoreSession();
@@ -132,7 +135,27 @@ class _AuthGateState extends State<AuthGate> {
       if (ok) {
         // Warm profile; interceptor/refresh handles expired access tokens.
         Provider.of<ProfileProvider>(context, listen: false).fetchProfile();
+        _showPaymentReturn(payment);
       }
+    });
+  }
+
+  void _showPaymentReturn(String? payment) {
+    if (payment != 'success' && payment != 'failed') return;
+    final paid = payment == 'success';
+    CustomerDashboard.openOrdersTab(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = CustomerDashboard.navigationKey.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(
+          content: Text(paid
+              ? 'Payment successful. Your order was sent to vendors.'
+              : 'Payment was not completed. You can pay again from this list.'),
+          backgroundColor: paid ? Colors.green : Colors.orangeAccent,
+          duration: const Duration(seconds: 6),
+        ),
+      );
     });
   }
 

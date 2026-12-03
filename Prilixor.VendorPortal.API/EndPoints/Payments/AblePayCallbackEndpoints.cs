@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Configuration;
 using Prilixor.VendorPortal.API.Extensions;
 using Prilixor.VendorPortal.Application.Customers;
+using Prilixor.VendorPortal.Domain.Customers;
 
 namespace Prilixor.VendorPortal.API.EndPoints.Payments;
 
@@ -43,8 +44,15 @@ public sealed class AblePayReturnEndpoint(IMediator mediator, IConfiguration con
         var fields = await AblePayCallbackFields.ReadAsync(HttpContext.Request, ct);
         var result = await mediator.Send(new ProcessAblePayCallbackCommand(fields), ct);
         var paid = result.IsSuccess && result.Value.Paid;
-        var portal = (configuration["CustomerPortalUrl"] ?? "https://blinksmed.com").Trim().TrimEnd('/');
-        return TypedResults.Redirect($"{portal}/customer/orders?payment={(paid ? "success" : "failed")}");
+        var source = result.IsSuccess ? result.Value.Source : null;
+        var customerPortal = (configuration["CustomerPortalUrl"] ?? "https://blinksmed.com").Trim().TrimEnd('/');
+        var mobileWeb = (configuration["MobileWebUrl"] ?? string.Empty).Trim().TrimEnd('/');
+        var backToMobile = string.Equals(source, CheckoutSessionSources.CustomerMobile, StringComparison.OrdinalIgnoreCase)
+            && mobileWeb.Length > 0;
+        var target = backToMobile
+            ? $"{mobileWeb}/?payment={(paid ? "success" : "failed")}"
+            : $"{customerPortal}/customer/orders?payment={(paid ? "success" : "failed")}";
+        return TypedResults.Redirect(target);
     }
 }
 

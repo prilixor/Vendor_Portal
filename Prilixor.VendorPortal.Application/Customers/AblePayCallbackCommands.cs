@@ -10,7 +10,7 @@ using Prilixor.VendorPortal.Domain.Customers;
 
 namespace Prilixor.VendorPortal.Application.Customers;
 
-public sealed record AblePayCallbackOutcome(bool Paid, string? OrderId);
+public sealed record AblePayCallbackOutcome(bool Paid, string? OrderId, string? Source = null);
 
 public sealed record ProcessAblePayCallbackCommand(IReadOnlyDictionary<string, string> Fields)
     : ICommand<AblePayCallbackOutcome>;
@@ -68,7 +68,7 @@ internal sealed class ProcessAblePayCallbackCommandHandler(
         {
             await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
             await customers.SaveChangesAsync(cancellationToken);
-            return Result.Success(new AblePayCallbackOutcome(false, orderId));
+            return Result.Success(new AblePayCallbackOutcome(false, orderId, session.Source));
         }
 
         if (!TryAmount(request.Fields, out var paidAmount) || Math.Abs(paidAmount - session.Amount) > 0.01m)
@@ -90,7 +90,7 @@ internal sealed class ProcessAblePayCallbackCommandHandler(
         {
             await customers.UpdateCheckoutSessionAsync(session, cancellationToken);
             await customers.SaveChangesAsync(cancellationToken);
-            return Result.Success(new AblePayCallbackOutcome(true, orderId));
+            return Result.Success(new AblePayCallbackOutcome(true, orderId, session.Source));
         }
 
         if (string.Equals(session.Source, CheckoutSessionSources.RentalExtension, StringComparison.OrdinalIgnoreCase))
@@ -102,7 +102,7 @@ internal sealed class ProcessAblePayCallbackCommandHandler(
                 return Result.Failure<AblePayCallbackOutcome>(applied.Errors);
             }
 
-            return Result.Success(new AblePayCallbackOutcome(true, orderId));
+            return Result.Success(new AblePayCallbackOutcome(true, orderId, session.Source));
         }
 
         await CheckoutPaymentActivator.MarkPaidAndDispatchAsync(
@@ -116,7 +116,7 @@ internal sealed class ProcessAblePayCallbackCommandHandler(
             razorpayPaymentId: null,
             cancellationToken);
 
-        return Result.Success(new AblePayCallbackOutcome(true, orderId));
+        return Result.Success(new AblePayCallbackOutcome(true, orderId, session.Source));
     }
 
     private static void RememberResult(CustomerCheckoutSession session, IReadOnlyDictionary<string, string> fields)

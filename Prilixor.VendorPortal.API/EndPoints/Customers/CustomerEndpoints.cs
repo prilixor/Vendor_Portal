@@ -1511,12 +1511,15 @@ public sealed class CreateCustomerCheckoutEndpoint(IMediator mediator)
             l.DoctorId, l.HospitalId, l.ContactNumber, l.ReferenceNumber,
             l.RentalPricingPlanId, l.RentalStartDate, l.HasPrescriptionFile));
 
+        var source = string.Equals(req.SourceSurface, CheckoutSessionSources.CustomerMobile, StringComparison.OrdinalIgnoreCase)
+            ? CheckoutSessionSources.CustomerMobile
+            : CheckoutSessionSources.CustomerWeb;
         var result = await mediator.Send(new CreateCustomerCheckoutCommand(
             customerId,
             req.CustomerAddressId,
             req.DeliveryOption,
             lines,
-            CheckoutSessionSources.CustomerWeb,
+            source,
             null,
             req.AcceptedLegal,
             req.AcceptedPrescriptionLegal,

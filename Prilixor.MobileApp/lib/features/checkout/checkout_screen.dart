@@ -52,6 +52,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   late Razorpay _razorpay;
   bool _isProcessingCheckout = false;
+  bool _openingPayment = false;
   String? _activeCheckoutSessionId;
 
   @override
@@ -321,16 +322,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ? 0.0
         : MediaQuery.viewPaddingOf(context).bottom;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_openingPayment,
+      child: Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
-        title: Text('Checkout', style: TextStyle(color: colors.textPrimary)),
+        automaticallyImplyLeading: !_openingPayment,
+        title: Text(_openingPayment ? 'Secure payment' : 'Checkout', style: TextStyle(color: colors.textPrimary)),
         backgroundColor: colors.surface,
         elevation: 0,
         iconTheme: IconThemeData(color: colors.textPrimary),
       ),
       body: !_authChecked
           ? const BrandPageLoader()
+          : _openingPayment
+          ? _paymentHandoff(colors)
           : cart.lines.isEmpty
           ? Center(child: Text('Cart is empty', style: TextStyle(color: colors.textPrimary)))
           : Column(
@@ -1030,6 +1036,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           _activeCheckoutSessionId = session.checkoutSessionId;
 
                           if (session.opensHostedPayment) {
+                            setState(() => _openingPayment = true);
                             Provider.of<CartProvider>(context, listen: false).clearCart();
                             Provider.of<OrderProvider>(context, listen: false).fetchOrders(silent: true);
                             final outcome = await openHostedPaymentPage(context, session.paymentLinkUrl!.trim());
@@ -1118,6 +1125,46 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
               ],
             ),
+    ),
+    );
+  }
+
+  Widget _paymentHandoff(dynamic colors) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: const Color(0xFF6C63FF).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.lock_outline, color: Color(0xFF6C63FF)),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Secure payment',
+              style: TextStyle(color: colors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Taking you to the payment page. Please keep this window open.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.textMuted, fontSize: 15, height: 1.4),
+            ),
+            const SizedBox(height: 24),
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

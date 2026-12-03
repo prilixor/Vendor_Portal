@@ -8,7 +8,7 @@ namespace Prilixor.VendorPortal.Domain.Customers;
 public class CustomerCheckoutSession : AuditableEntity<Guid>, ISoftDelete
 {
     public Guid CustomerId { get; set; }
-    /// <summary>customer_web | admin_payment_link</summary>
+    /// <summary>customer_web | customer_mobile | admin_payment_link | rental_extension</summary>
     public string Source { get; set; } = CheckoutSessionSources.CustomerWeb;
     /// <summary>created | paid | failed | expired | cancelled</summary>
     public string Status { get; set; } = CheckoutSessionStatuses.Created;
@@ -53,6 +53,7 @@ public class CustomerCheckoutSessionOrder
 public static class CheckoutSessionSources
 {
     public const string CustomerWeb = "customer_web";
+    public const string CustomerMobile = "customer_mobile";
     public const string AdminPaymentLink = "admin_payment_link";
     /// <summary>Razorpay charge for one approved rental extension. Does not place or dispatch an order.</summary>
     public const string RentalExtension = "rental_extension";

@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/app/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Plus, FileText, MapPin } from "lucide-react";
+import { Loader2, Plus, FileText, MapPin, Lock } from "lucide-react";
 import { cn, resolveItemImageUrl, retryOriginalOnImageError } from "@/app/helpers/utils";
 import { RentExceedsBuyDialog } from "@/app/components/shared/RentExceedsBuyDialog";
 import { BackLink } from "@/app/components/shared/BackLink";
@@ -70,6 +70,7 @@ const CustomerCheckout = () => {
   const [acceptedPrescriptionLegal, setAcceptedPrescriptionLegal] = useState(false);
   const [discountDraft, setDiscountDraft] = useState("");
   const [appliedDiscountCode, setAppliedDiscountCode] = useState("");
+  const [openingPayment, setOpeningPayment] = useState(false);
   const [rentToBuyOpen, setRentToBuyOpen] = useState(false);
   const [rentToBuySuggestion, setRentToBuySuggestion] = useState<{
     listingId: string;
@@ -213,6 +214,7 @@ const CustomerCheckout = () => {
       }
 
       if (checkout.paymentLinkUrl && !checkout.razorpayOrderId) {
+        setOpeningPayment(true);
         clear();
         queryClient.invalidateQueries({ queryKey: ["customer-orders"] });
         queryClient.invalidateQueries({ queryKey: ["customer-order-summaries"] });
@@ -319,6 +321,26 @@ const CustomerCheckout = () => {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
         Redirecting to sign in…
+      </div>
+    );
+  }
+
+  if (openingPayment) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Lock className="h-5 w-5" />
+          </div>
+          <h1 className="mt-5 text-xl font-semibold tracking-tight">Secure payment</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Taking you to the payment page. Please keep this window open.
+          </p>
+          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Please wait
+          </div>
+        </div>
       </div>
     );
   }
