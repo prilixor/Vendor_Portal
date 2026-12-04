@@ -866,7 +866,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
           if (step === "success") event.preventDefault();
         }}
       >
-        <DialogHeader className="px-6 pt-6 pb-4 border-b space-y-1">
+        <DialogHeader className="px-4 pt-5 pb-4 border-b space-y-1 sm:px-6 sm:pt-6">
           <div className="flex items-start justify-between gap-3 pr-6">
             <DialogTitle className="flex items-center gap-2">
               {step === "success" ? (
@@ -905,7 +905,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
           )}
         </DialogHeader>
 
-        <div className="px-6 py-4 overflow-y-auto flex-1 min-h-0 space-y-4">
+        <div className="px-4 py-4 overflow-y-auto flex-1 min-h-0 space-y-4 sm:px-6">
           {step === "search" && (
             <>
               <div
@@ -1451,23 +1451,31 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
           )}
 
           {step === "success" && (
-            <div className="space-y-4 pb-1">
-              <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-background px-4 py-4 sm:flex-row sm:items-center dark:border-emerald-500/25 dark:from-emerald-500/10">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
-                  <CheckCircle2 className="h-6 w-6" />
+            <div className="space-y-3 pb-1 sm:space-y-4">
+              <div className="flex items-start gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-background px-3 py-3 sm:items-center sm:px-4 sm:py-4 dark:border-emerald-500/25 dark:from-emerald-500/10">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white sm:h-11 sm:w-11">
+                  <CheckCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-base font-semibold tracking-tight">
-                    {placedOrders.length > 0 ? "Awaiting customer payment" : "Order submitted"}
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-semibold tracking-tight sm:text-base">
+                      {placedOrders.length > 0 ? "Awaiting customer payment" : "Order submitted"}
+                    </p>
+                    {paymentAmount != null ? (
+                      <div className="shrink-0 text-right sm:hidden">
+                        <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">To pay</p>
+                        <p className="text-base font-semibold tabular-nums tracking-tight">{formatMoney(paymentAmount)}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
                     {placedOrders.length > 0
                       ? `${placedOrders.length} order${placedOrders.length === 1 ? "" : "s"} for ${customer.fullName}. Vendors are notified after payment.`
                       : `Orders for ${customer.fullName} were processed.`}
                   </p>
                 </div>
                 {paymentAmount != null ? (
-                  <div className="shrink-0 border-t border-emerald-200/80 pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0 sm:text-right dark:border-emerald-500/20">
+                  <div className="hidden shrink-0 border-l border-emerald-200/80 pl-4 text-right sm:block dark:border-emerald-500/20">
                     <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">To pay</p>
                     <p className="text-xl font-semibold tabular-nums tracking-tight">{formatMoney(paymentAmount)}</p>
                   </div>
@@ -1475,67 +1483,69 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
               </div>
 
               {paymentLinkUrl && (
-                <div className="rounded-2xl border bg-card p-4">
+                <div className="rounded-2xl border bg-card p-3 sm:p-4">
                   <div className="mb-3">
                     <p className="text-sm font-semibold">Payment link</p>
                     <p className="text-xs text-muted-foreground">
                       Emailed to {customer.fullName}. Copy it here if you need to send it again.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 rounded-xl border bg-muted/30 p-1.5 pl-3">
-                    <p className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/80" title={paymentLinkUrl}>
+                  <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-2 sm:flex-row sm:items-center sm:p-1.5 sm:pl-3">
+                    <p className="min-w-0 truncate px-1 font-mono text-xs text-foreground/80 sm:flex-1 sm:px-0" title={paymentLinkUrl}>
                       {paymentLinkUrl}
                     </p>
-                    <Button type="button" variant="outline" size="sm" className="shrink-0 bg-background" asChild>
-                      <a href={paymentLinkUrl} target="_blank" rel="noreferrer">Open</a>
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="shrink-0"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(paymentLinkUrl);
-                          setLinkCopied(true);
-                          window.setTimeout(() => setLinkCopied(false), 2000);
-                        } catch {
-                          toast.error("Could not copy link");
-                        }
-                      }}
-                    >
-                      {linkCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      {linkCopied ? "Copied" : "Copy"}
-                    </Button>
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                      <Button type="button" variant="outline" size="sm" className="w-full bg-background sm:w-auto" asChild>
+                        <a href={paymentLinkUrl} target="_blank" rel="noreferrer">Open</a>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="w-full sm:w-auto"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(paymentLinkUrl);
+                            setLinkCopied(true);
+                            window.setTimeout(() => setLinkCopied(false), 2000);
+                          } catch {
+                            toast.error("Could not copy link");
+                          }
+                        }}
+                      >
+                        {linkCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        {linkCopied ? "Copied" : "Copy"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )}
 
               {placedOrders.length > 0 && (
                 <div className="overflow-hidden rounded-2xl border">
-                  <div className="flex items-center justify-between border-b bg-muted/30 px-4 py-2.5">
+                  <div className="flex items-center justify-between border-b bg-muted/30 px-3 py-2.5 sm:px-4">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Orders</p>
                     <p className="text-xs tabular-nums text-muted-foreground">{placedOrders.length}</p>
                   </div>
                   <div className="divide-y">
                     {placedOrders.map((o) => (
-                      <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted/30">
-                            <ListingThumb
-                              src={resolveItemImageUrl({ primaryImageUrl: o.imageUrl, listingPrimaryImageUrl: o.imageUrl })}
-                              isChemical={o.isChemical}
-                            />
-                          </div>
+                      <div key={o.id} className="flex items-center gap-3 px-3 py-3 sm:px-4">
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted/30">
+                          <ListingThumb
+                            src={resolveItemImageUrl({ primaryImageUrl: o.imageUrl, listingPrimaryImageUrl: o.imageUrl })}
+                            isChemical={o.isChemical}
+                          />
+                        </div>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-medium tabular-nums">{o.orderNumber}</p>
+                            <p className="truncate text-sm font-medium tabular-nums">{o.orderNumber}</p>
                             {o.listingTitle ? (
                               <p className="truncate text-xs text-muted-foreground">{o.listingTitle}</p>
                             ) : null}
                           </div>
+                          <Badge variant="outline" className="w-fit shrink-0 border-amber-200 bg-amber-50 text-[10px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                            Awaiting payment
+                          </Badge>
                         </div>
-                        <Badge variant="outline" className="shrink-0 border-amber-200 bg-amber-50 text-[10px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                          Awaiting payment
-                        </Badge>
                       </div>
                     ))}
                   </div>
@@ -1561,7 +1571,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
           )}
         </div>
 
-        <DialogFooter className="px-6 py-4 border-t bg-muted/20 gap-2">
+        <DialogFooter className="px-4 py-4 border-t bg-muted/20 gap-2 sm:px-6">
           {step === "success" ? (
             <>
               {cart.length > 0 && (
@@ -1572,7 +1582,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
               <Button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="min-w-[8rem]"
+                className="w-full sm:w-auto sm:min-w-[8rem]"
               >
                 Done
               </Button>
