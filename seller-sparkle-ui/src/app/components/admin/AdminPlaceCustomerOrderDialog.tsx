@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/app/components/ui/dialog";
 import { Button } from "@/app/components/ui/button";
 import { BackLink } from "@/app/components/shared/BackLink";
@@ -398,8 +398,11 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
     target: "configure" | { cartKey: string };
   } | null>(null);
 
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!justOpened) return;
     setStep("search");
     setBrowseMode("equipment");
     setSearch("");
@@ -413,9 +416,11 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
     setSelectedPlanId("");
     setVariantId("");
     setDeliveryOption("standard");
+    setDiscountCode("");
     setPlaceErrors([]);
     setPlacedOrders([]);
     setPaymentLinkUrl(null);
+    setPaymentAmount(null);
     const def = customer.addresses.find((a) => a.isDefault) ?? customer.addresses[0];
     setAddressId(def?.id ?? "");
   }, [open, customer]);
@@ -829,7 +834,18 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl gap-0 p-0 overflow-hidden sm:max-w-2xl sm:max-h-[90vh] flex flex-col">
+      <DialogContent
+        className="max-w-2xl gap-0 p-0 overflow-hidden sm:max-w-2xl sm:max-h-[90vh] flex flex-col"
+        onPointerDownOutside={(event) => {
+          if (step === "success") event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (step === "success") event.preventDefault();
+        }}
+        onEscapeKeyDown={(event) => {
+          if (step === "success") event.preventDefault();
+        }}
+      >
         <DialogHeader className="px-6 pt-6 pb-4 border-b space-y-1">
           <div className="flex items-start justify-between gap-3 pr-6">
             <DialogTitle className="flex items-center gap-2">
