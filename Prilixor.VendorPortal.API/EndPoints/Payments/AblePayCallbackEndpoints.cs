@@ -51,7 +51,7 @@ public sealed class AblePayReturnEndpoint(IMediator mediator, IConfiguration con
             && mobileWeb.Length > 0;
         var target = backToMobile
             ? $"{mobileWeb}/?payment={(paid ? "success" : "failed")}"
-            : $"{customerPortal}/customer/orders?payment={(paid ? "success" : "failed")}";
+            : $"{customerPortal}/payment/result?payment={(paid ? "success" : "failed")}";
         return TypedResults.Redirect(target);
     }
 }

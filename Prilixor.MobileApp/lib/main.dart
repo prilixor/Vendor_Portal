@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -123,11 +127,18 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _appLinkSub;
+  String? _pendingPayment;
+  bool _paymentShown = false;
+
   @override
   void initState() {
     super.initState();
     final payment = Uri.base.queryParameters['payment'];
     clearPaymentQuery();
+    _rememberPayment(payment);
+    if (!kIsWeb) _listenForAppLinks();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final auth = Provider.of<AuthProvider>(context, listen: false);
       final ok = await auth.tryRestoreSession();
@@ -135,13 +146,46 @@ class _AuthGateState extends State<AuthGate> {
       if (ok) {
         // Warm profile; interceptor/refresh handles expired access tokens.
         Provider.of<ProfileProvider>(context, listen: false).fetchProfile();
-        _showPaymentReturn(payment);
+        _showPaymentReturn();
       }
     });
   }
 
-  void _showPaymentReturn(String? payment) {
-    if (payment != 'success' && payment != 'failed') return;
+  Future<void> _listenForAppLinks() async {
+    try {
+      _rememberPayment((await _appLinks.getInitialLink())?.queryParameters['payment']);
+    } catch (_) {}
+    _appLinkSub = _appLinks.uriLinkStream.listen((uri) {
+      _paymentShown = false;
+      _rememberPayment(uri.queryParameters['payment']);
+      _showPaymentReturn();
+    });
+  }
+
+  void _rememberPayment(String? payment) {
+    final value = payment?.toLowerCase();
+    if (value == 'success' || value == 'failed') _pendingPayment = value;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final auth = Provider.of<AuthProvider>(context);
+    if (auth.isAuthenticated) _showPaymentReturn();
+  }
+
+  @override
+  void dispose() {
+    _appLinkSub?.cancel();
+    super.dispose();
+  }
+
+  void _showPaymentReturn() {
+    final payment = _pendingPayment;
+    if (_paymentShown || (payment != 'success' && payment != 'failed')) return;
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (!auth.isAuthenticated) return;
+    _paymentShown = true;
     final paid = payment == 'success';
     CustomerDashboard.openOrdersTab(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -77,6 +77,7 @@ import CustomerBrowse from "@/app/components/customer/CustomerBrowse";
 import CustomerListingDetail from "@/app/components/customer/CustomerListingDetail";
 import CustomerCart from "@/app/components/customer/CustomerCart";
 import CustomerCheckout from "@/app/components/customer/CustomerCheckout";
+import PaymentResultPage from "@/app/components/customer/PaymentResultPage";
 import CustomerOrders from "@/app/components/customer/CustomerOrders";
 import CustomerOrderDetail from "@/app/components/customer/CustomerOrderDetail";
 import CustomerAddresses from "@/app/components/customer/CustomerAddresses";
@@ -212,6 +213,7 @@ const App = () => (
               <Route path="website-content/settings" element={<WebsiteContentManagement initialTab="settings" />} />
             </Route>
 
+            <Route path="/payment/result" element={<PaymentResultPage />} />
             <Route path="/customer/login" element={<CustomerLogin />} />
             <Route path="/customer/register" element={<CustomerRegister />} />
 
