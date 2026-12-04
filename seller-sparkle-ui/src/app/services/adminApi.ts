@@ -1868,10 +1868,10 @@ export const adminApi = {
     amount: number;
     currency: string;
     paymentLinkUrl?: string | null;
-    orders: { id: string; orderNumber: string; listingTitle?: string }[];
+    orders: { id: string; orderNumber: string; listingId?: string; listingTitle?: string; listingPrimaryImageUrl?: string | null }[];
     failedLines: { listingId: string; reasonCode: string; message: string }[];
     /** @deprecated use orders — kept for older UI paths */
-    placedOrders?: { id: string; orderNumber: string; listingTitle?: string }[];
+    placedOrders?: { id: string; orderNumber: string; listingId?: string; listingTitle?: string; listingPrimaryImageUrl?: string | null }[];
   }> {
     const result = await apiClient.post<{
       checkoutSessionId: string;
@@ -1880,7 +1880,7 @@ export const adminApi = {
       amount: number;
       currency: string;
       paymentLinkUrl?: string | null;
-      orders: { id: string; orderNumber: string; listingTitle?: string }[];
+      orders: { id: string; orderNumber: string; listingId?: string; listingTitle?: string; listingPrimaryImageUrl?: string | null }[];
       failedLines: { listingId: string; reasonCode: string; message: string }[];
     }>(`/admin/customers/${customerId}/orders`, data);
     return {

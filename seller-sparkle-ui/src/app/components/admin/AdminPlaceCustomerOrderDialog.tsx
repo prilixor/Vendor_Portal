@@ -19,6 +19,7 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  Copy,
   FlaskConical,
   Loader2,
   Minus,
@@ -384,9 +385,16 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>(undefined);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const [placeErrors, setPlaceErrors] = useState<string[]>([]);
-  const [placedOrders, setPlacedOrders] = useState<{ id: string; orderNumber: string; listingTitle?: string }[]>([]);
+  const [placedOrders, setPlacedOrders] = useState<{
+    id: string;
+    orderNumber: string;
+    listingTitle?: string;
+    imageUrl?: string | null;
+    isChemical?: boolean;
+  }[]>([]);
   const [paymentLinkUrl, setPaymentLinkUrl] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<number | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [rentToBuyOpen, setRentToBuyOpen] = useState(false);
   const [rentToBuyInfo, setRentToBuyInfo] = useState<{
     title: string;
@@ -421,6 +429,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
     setPlacedOrders([]);
     setPaymentLinkUrl(null);
     setPaymentAmount(null);
+    setLinkCopied(false);
     const def = customer.addresses.find((a) => a.isDefault) ?? customer.addresses[0];
     setAddressId(def?.id ?? "");
   }, [open, customer]);
@@ -523,7 +532,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
       : step === "configure"
         ? "Set quantity and options, then add this item to the cart."
         : step === "success"
-          ? "Orders were submitted successfully."
+          ? ""
           : "Review cart items, choose delivery, and place the order.";
 
   const prescriptionLines = useMemo(
@@ -805,7 +814,18 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
         toast.warning(`Created ${placed.length}; ${failed.length} line(s) failed`);
       }
 
-      setPlacedOrders(placed);
+      const cartByListing = new Map(cart.map((line) => [line.listingId, line]));
+      setPlacedOrders(placed.map((order) => {
+        const line = order.listingId ? cartByListing.get(order.listingId) : undefined;
+        const byTitle = line ?? cart.find((item) => item.title === order.listingTitle);
+        return {
+          id: order.id,
+          orderNumber: order.orderNumber,
+          listingTitle: order.listingTitle,
+          imageUrl: byTitle?.primaryImageUrl || order.listingPrimaryImageUrl,
+          isChemical: byTitle?.isChemical,
+        };
+      }));
       setPaymentLinkUrl(result.paymentLinkUrl ?? null);
       setPaymentAmount(result.amount);
       if (result.paymentLinkUrl) {
@@ -849,8 +869,14 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
         <DialogHeader className="px-6 pt-6 pb-4 border-b space-y-1">
           <div className="flex items-start justify-between gap-3 pr-6">
             <DialogTitle className="flex items-center gap-2">
-              <ShoppingCart className="h-5 w-5 text-primary" />
-              Create order for {customer.fullName}
+              {step === "success" ? (
+                <>Payment link for {customer.fullName}</>
+              ) : (
+                <>
+                  <ShoppingCart className="h-5 w-5 text-primary" />
+                  Create order for {customer.fullName}
+                </>
+              )}
             </DialogTitle>
             {cartCount > 0 && step !== "cart" && step !== "success" && (
               <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={() => setStep("cart")}>
@@ -859,7 +885,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
               </Button>
             )}
           </div>
-          <p className="text-sm text-muted-foreground font-normal">{stepHint}</p>
+          {stepHint ? <p className="text-sm text-muted-foreground font-normal">{stepHint}</p> : null}
           {step !== "success" && (
             <div className="flex items-center gap-2 pt-1">
               {(["search", "configure", "cart"] as Step[]).map((s, i) => (
@@ -1425,72 +1451,104 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
           )}
 
           {step === "success" && (
-            <div className="py-6 space-y-5 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <CheckCircle2 className="h-8 w-8" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-lg font-semibold">
-                  {placedOrders.length > 0 ? "Draft order created — awaiting payment" : "Order submitted"}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {placedOrders.length > 0
-                    ? `${placedOrders.length} order${placedOrders.length === 1 ? "" : "s"} created for ${customer.fullName}. Dispatch starts after the customer pays.`
-                    : `Orders for ${customer.fullName} were processed.`}
-                </p>
-                {paymentAmount != null ? (
-                  <p className="text-sm font-medium tabular-nums">
-                    Amount to pay: ₹{paymentAmount.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
+            <div className="space-y-4 pb-1">
+              <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-background px-4 py-4 sm:flex-row sm:items-center dark:border-emerald-500/25 dark:from-emerald-500/10">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-semibold tracking-tight">
+                    {placedOrders.length > 0 ? "Awaiting customer payment" : "Order submitted"}
                   </p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {placedOrders.length > 0
+                      ? `${placedOrders.length} order${placedOrders.length === 1 ? "" : "s"} for ${customer.fullName}. Vendors are notified after payment.`
+                      : `Orders for ${customer.fullName} were processed.`}
+                  </p>
+                </div>
+                {paymentAmount != null ? (
+                  <div className="shrink-0 border-t border-emerald-200/80 pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0 sm:text-right dark:border-emerald-500/20">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">To pay</p>
+                    <p className="text-xl font-semibold tabular-nums tracking-tight">{formatMoney(paymentAmount)}</p>
+                  </div>
                 ) : null}
               </div>
+
               {paymentLinkUrl && (
-                <div className="rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-3 text-left space-y-2 max-w-sm mx-auto">
-                  <p className="text-sm font-medium">Payment link (also emailed)</p>
-                  <a
-                    href={paymentLinkUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block text-xs text-primary break-all underline underline-offset-2"
-                  >
-                    {paymentLinkUrl}
-                  </a>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(paymentLinkUrl);
-                        toast.success("Payment link copied");
-                      } catch {
-                        toast.error("Could not copy link");
-                      }
-                    }}
-                  >
-                    Copy link
-                  </Button>
+                <div className="rounded-2xl border bg-card p-4">
+                  <div className="mb-3">
+                    <p className="text-sm font-semibold">Payment link</p>
+                    <p className="text-xs text-muted-foreground">
+                      Emailed to {customer.fullName}. Copy it here if you need to send it again.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border bg-muted/30 p-1.5 pl-3">
+                    <p className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/80" title={paymentLinkUrl}>
+                      {paymentLinkUrl}
+                    </p>
+                    <Button type="button" variant="outline" size="sm" className="shrink-0 bg-background" asChild>
+                      <a href={paymentLinkUrl} target="_blank" rel="noreferrer">Open</a>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(paymentLinkUrl);
+                          setLinkCopied(true);
+                          window.setTimeout(() => setLinkCopied(false), 2000);
+                        } catch {
+                          toast.error("Could not copy link");
+                        }
+                      }}
+                    >
+                      {linkCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      {linkCopied ? "Copied" : "Copy"}
+                    </Button>
+                  </div>
                 </div>
               )}
+
               {placedOrders.length > 0 && (
-                <div className="rounded-xl border bg-muted/20 text-left divide-y max-w-sm mx-auto">
-                  {placedOrders.map((o) => (
-                    <div key={o.id} className="px-4 py-2.5 flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium tabular-nums">{o.orderNumber}</span>
-                      {o.listingTitle && (
-                        <span className="text-xs text-muted-foreground truncate max-w-[55%]">{o.listingTitle}</span>
-                      )}
-                    </div>
-                  ))}
+                <div className="overflow-hidden rounded-2xl border">
+                  <div className="flex items-center justify-between border-b bg-muted/30 px-4 py-2.5">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Orders</p>
+                    <p className="text-xs tabular-nums text-muted-foreground">{placedOrders.length}</p>
+                  </div>
+                  <div className="divide-y">
+                    {placedOrders.map((o) => (
+                      <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted/30">
+                            <ListingThumb
+                              src={resolveItemImageUrl({ primaryImageUrl: o.imageUrl, listingPrimaryImageUrl: o.imageUrl })}
+                              isChemical={o.isChemical}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium tabular-nums">{o.orderNumber}</p>
+                            {o.listingTitle ? (
+                              <p className="truncate text-xs text-muted-foreground">{o.listingTitle}</p>
+                            ) : null}
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="shrink-0 border-amber-200 bg-amber-50 text-[10px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                          Awaiting payment
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
+
               {placeErrors.length > 0 && (
-                <div className="mx-auto max-w-sm space-y-1 rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-3 text-left dark:border-amber-500/30 dark:bg-amber-500/10">
+                <div className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
                   <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
                     Some items still need attention
                   </p>
                   {placeErrors.map((err, i) => (
-                    <p key={i} className="text-xs text-amber-800">{err}</p>
+                    <p key={i} className="text-xs text-amber-800 dark:text-amber-200/90">{err}</p>
                   ))}
                   {cart.length > 0 && (
                     <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setStep("cart")}>
