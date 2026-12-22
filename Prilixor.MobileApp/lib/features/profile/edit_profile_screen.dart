@@ -1,10 +1,10 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/auth/phone_otp_setting.dart';
 import '../../core/providers/profile_provider.dart';
 import '../../core/theme.dart';
+import '../../core/utils/customer_photo_picker.dart';
 import '../../core/utils/indian_mobile_phone.dart';
 import '../../core/utils/platform_file_payload.dart';
 import '../../shared/widgets/brand_page_loader.dart';
@@ -117,15 +117,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _pickProfilePhoto() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
+    final source = await showCustomerPhotoSourceSheet(context);
+    if (source == null || !mounted) return;
+    final file = await pickCustomerPhotoFile(source: source);
+    if (file == null || !mounted) return;
     if (file.size > 5 * 1024 * 1024) {
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Photo must be at most 5 MB.')),
       );
@@ -134,13 +130,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final path = safePlatformFilePath(file);
     final bytes = file.bytes;
     if ((bytes == null || bytes.isEmpty) && (path == null || path.isEmpty)) {
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not read that photo. Try another image.')),
       );
       return;
     }
-    if (!mounted) return;
     final provider = Provider.of<ProfileProvider>(context, listen: false);
     final ok = await provider.uploadProfilePhoto(
       fileName: file.name,

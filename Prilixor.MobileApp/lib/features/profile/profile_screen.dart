@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import '../../core/providers/profile_provider.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme.dart';
+import '../../core/utils/customer_photo_picker.dart';
 import '../../core/utils/indian_mobile_phone.dart';
+import '../../core/utils/platform_file_payload.dart';
 import '../../shared/utils/require_auth.dart';
 import '../../shared/widgets/brand_page_loader.dart';
 import '../../shared/widgets/guest_sign_in_prompt.dart';
@@ -48,6 +50,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen()));
       if (!mounted) return;
       await Provider.of<ProfileProvider>(context, listen: false).fetchProfile();
+    });
+  }
+
+  Future<void> _changePhoto() async {
+    await _requireAuth(() async {
+      final source = await showCustomerPhotoSourceSheet(context);
+      if (source == null || !mounted) return;
+      final file = await pickCustomerPhotoFile(source: source);
+      if (file == null || !mounted) return;
+      if (file.size > 5 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo must be at most 5 MB.')),
+        );
+        return;
+      }
+      final path = safePlatformFilePath(file);
+      final bytes = file.bytes;
+      if ((bytes == null || bytes.isEmpty) && (path == null || path.isEmpty)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not read that photo. Try another image.')),
+        );
+        return;
+      }
+      final provider = Provider.of<ProfileProvider>(context, listen: false);
+      final ok = await provider.uploadProfilePhoto(
+        fileName: file.name,
+        path: path,
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'Profile photo updated.' : (provider.errorMessage ?? 'Failed to upload photo.')),
+          backgroundColor: ok ? Colors.green : Colors.redAccent,
+        ),
+      );
+    });
+  }
+
+  Future<void> _removePhoto() async {
+    await _requireAuth(() async {
+      final provider = Provider.of<ProfileProvider>(context, listen: false);
+      final ok = await provider.removeProfilePhoto();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'Profile photo removed.' : (provider.errorMessage ?? 'Failed to remove photo.')),
+          backgroundColor: ok ? Colors.green : Colors.redAccent,
+        ),
+      );
     });
   }
 
@@ -131,9 +183,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ProfilePhotoAvatar(
                           photoUrl: profileProvider.profile!.profilePhotoUrl,
                           fallbackText: profileProvider.profile!.name,
-                          onTap: _openEditProfile,
+                          onTap: profileProvider.isLoading ? null : _changePhoto,
                         ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          TextButton(
+                            onPressed: profileProvider.isLoading ? null : _changePhoto,
+                            child: Text(
+                              (profileProvider.profile!.profilePhotoUrl ?? '').trim().isEmpty
+                                  ? 'Upload photo'
+                                  : 'Change photo',
+                            ),
+                          ),
+                          if ((profileProvider.profile!.profilePhotoUrl ?? '').trim().isNotEmpty)
+                            TextButton(
+                              onPressed: profileProvider.isLoading ? null : _removePhoto,
+                              child: const Text('Remove photo'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
                       Text(
                         profileProvider.profile!.name,
                         style: TextStyle(color: colors.textPrimary, fontSize: 24, fontWeight: FontWeight.bold),
