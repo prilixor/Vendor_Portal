@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.customers (
     password_hash TEXT NOT NULL,
     full_name VARCHAR(200) NOT NULL DEFAULT '',
     phone VARCHAR(30) NULL,
+    profile_photo_url TEXT NULL,
     email_verified BOOLEAN NOT NULL DEFAULT TRUE,
     last_login_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

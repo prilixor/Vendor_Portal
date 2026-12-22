@@ -75,13 +75,14 @@ async function renewStoredSession(): Promise<boolean> {
   const data = await response.json().catch(() => null) as {
     token?: string;
     refreshToken?: string;
-    user?: {
+      user?: {
       id?: string;
       email?: string;
       name?: string;
       role?: string;
       adminRole?: string;
       permissions?: string[];
+      avatarUrl?: string | null;
     };
   } | null;
   if (!data?.token || !data.refreshToken) return false;
@@ -111,6 +112,7 @@ async function renewStoredSession(): Promise<boolean> {
         email: data.user.email ?? existing?.email,
         name: data.user.name ?? existing?.name,
         role: data.user.role ?? existing?.role,
+        avatarUrl: data.user.avatarUrl ?? existing?.avatarUrl,
       }));
     }
   }

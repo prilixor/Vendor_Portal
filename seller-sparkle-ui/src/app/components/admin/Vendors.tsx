@@ -11,6 +11,7 @@ import { PageContentGate } from "@/app/components/shared/PageLoader";
 import { TablePagination } from "@/app/components/shared/TablePagination";
 import { StatusBadge } from "@/app/components/shared/StatusBadge";
 import { CopyableEmail } from "@/app/components/shared/CopyableEmail";
+import { AdminProfileAvatar, vendorInitials } from "@/app/components/shared/AdminProfileAvatar";
 import { adminApi } from "@/app/services/adminApi";
 import { cn } from "@/app/helpers/utils";
 import type { AccountStatus } from "@/app/models";
@@ -19,13 +20,6 @@ const PAGE_SIZE = 8;
 
 const STATUS_FILTERS = ["all", "pending", "active", "rejected", "suspended", "banned"] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
-
-function vendorInitials(businessName?: string | null, email?: string) {
-  const source = (businessName || email || "?").trim();
-  const parts = source.split(/[\s._@-]+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return source.slice(0, 2).toUpperCase();
-}
 
 const Vendors = () => {
   const navigate = useNavigate();
@@ -110,9 +104,13 @@ const Vendors = () => {
                 >
                   <Card className="flex h-full flex-col border-border/60 p-4 transition-all hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-elegant sm:p-5">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-soft text-sm font-semibold text-primary">
-                        {initials || <Building2 className="h-5 w-5" />}
-                      </div>
+                      <AdminProfileAvatar
+                        photoUrl={v.profilePhotoUrl}
+                        initials={initials}
+                        fallback={<Building2 className="h-5 w-5" />}
+                        className="rounded-xl"
+                        fallbackClassName="rounded-xl bg-gradient-soft text-primary"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <p className="min-w-0 text-sm font-semibold leading-5 [overflow-wrap:anywhere] sm:text-[15px]">

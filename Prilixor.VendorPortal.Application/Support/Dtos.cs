@@ -13,7 +13,8 @@ public record SupportTicketDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
     SupportMessageDto? LatestMessage = null,
-    int UnreadCount = 0);
+    int UnreadCount = 0,
+    string? VendorProfilePhotoUrl = null);
 
 public record SupportMessageDto(
     string Id,

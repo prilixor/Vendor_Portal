@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../models/vendor_profile_model.dart';
+import '../utils/multipart_file_util.dart';
 
 class VendorProfileProvider extends ChangeNotifier {
   final ApiClient _api = ApiClient();
@@ -110,6 +112,80 @@ class VendorProfileProvider extends ChangeNotifier {
       return false;
     } catch (_) {
       _error = 'Failed to save profile.';
+      return false;
+    } finally {
+      _saving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> uploadProfilePhoto({
+    required String vendorId,
+    required PlatformFile file,
+  }) async {
+    if (vendorId.isEmpty) return false;
+    if (file.size > 5 * 1024 * 1024) {
+      _error = 'Photo must be at most 5 MB.';
+      notifyListeners();
+      return false;
+    }
+    _saving = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final multipart = await multipartFromPlatformFile(file);
+      if (multipart == null) {
+        _error = 'Could not read that photo. Try another image.';
+        return false;
+      }
+      final response = await _api.dio.post(
+        '/vendors/$vendorId/profile/photo',
+        data: FormData.fromMap({'file': multipart}),
+      );
+      if (response.data is Map) {
+        _profile = VendorProfile.fromJson(
+          Map<String, dynamic>.from(response.data as Map),
+        );
+      }
+      return true;
+    } on DioException catch (e) {
+      _error = e.response?.data is Map
+          ? (e.response!.data['detail'] ?? e.response!.data['message'])
+                  ?.toString() ??
+              'Failed to upload photo.'
+          : 'Failed to upload photo.';
+      return false;
+    } catch (_) {
+      _error = 'Failed to upload photo.';
+      return false;
+    } finally {
+      _saving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> removeProfilePhoto(String vendorId) async {
+    if (vendorId.isEmpty) return false;
+    _saving = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final response = await _api.dio.delete('/vendors/$vendorId/profile/photo');
+      if (response.data is Map) {
+        _profile = VendorProfile.fromJson(
+          Map<String, dynamic>.from(response.data as Map),
+        );
+      }
+      return true;
+    } on DioException catch (e) {
+      _error = e.response?.data is Map
+          ? (e.response!.data['detail'] ?? e.response!.data['message'])
+                  ?.toString() ??
+              'Failed to remove photo.'
+          : 'Failed to remove photo.';
+      return false;
+    } catch (_) {
+      _error = 'Failed to remove photo.';
       return false;
     } finally {
       _saving = false;

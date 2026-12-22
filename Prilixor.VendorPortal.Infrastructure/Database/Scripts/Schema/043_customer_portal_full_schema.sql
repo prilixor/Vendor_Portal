@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS public.customers (
     password_hash text NOT NULL,
     full_name varchar(200) NOT NULL DEFAULT '',
     phone varchar(30) NULL,
+    profile_photo_url text NULL,
     email_verified boolean NOT NULL DEFAULT TRUE,
     last_login_at timestamptz NULL,
     created_at timestamptz NOT NULL DEFAULT now(),

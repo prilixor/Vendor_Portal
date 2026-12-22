@@ -34,7 +34,8 @@ public sealed record AuthUserDto(
     string Role,
     string? AdminRole = null,
     IReadOnlyList<string>? Permissions = null,
-    bool MustChangePassword = false);
+    bool MustChangePassword = false,
+    string? AvatarUrl = null);
 
 public sealed record LoginResponse(string Token, string RefreshToken, AuthUserDto User);
 
@@ -85,7 +86,8 @@ public sealed class LoginEndpoint(
     IConfiguration configuration,
     IVendorOnboardingRepository repository,
     ICustomerRepository customerRepository,
-    IPasswordHasherService passwordHasher)
+    IPasswordHasherService passwordHasher,
+    IVendorFileUrlResolver fileUrlResolver)
     : Endpoint<LoginRequest, Results<Ok<LoginResponse>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -116,6 +118,7 @@ public sealed class LoginEndpoint(
         string? adminRoleCode = null;
         IReadOnlyList<string>? permissions = null;
         var mustChangePassword = false;
+        string? avatarUrl = null;
 
         if (role == "admin" || role == "super_admin" || role == "verifier" || role == "operations_admin")
         {
@@ -170,6 +173,7 @@ public sealed class LoginEndpoint(
                 ? customer.FullName
                 : (customer.Email ?? customer.Phone ?? "Customer");
             email = customer.Email ?? customer.Phone ?? string.Empty;
+            avatarUrl = ProfilePhotoRules.ResolveUrl(customer.ProfilePhotoUrl, fileUrlResolver);
             customer.LastLoginAt = DateTimeOffset.UtcNow;
             await customerRepository.UpdateCustomerAsync(customer, ct);
             await customerRepository.SaveChangesAsync(ct);
@@ -200,6 +204,7 @@ public sealed class LoginEndpoint(
             var profile = await repository.GetVendorProfileAsync(vendor.Id, ct);
             name = profile?.OwnerName ?? vendor.Email;
             email = vendor.Email;
+            avatarUrl = ProfilePhotoRules.ResolveUrl(vendor.ProfilePhotoUrl, fileUrlResolver);
         }
 
         var jwt = configuration.GetSection("JwtOptions").Get<JwtOptions>() ?? new JwtOptions();
@@ -227,7 +232,7 @@ public sealed class LoginEndpoint(
         return TypedResults.Ok(new LoginResponse(
             tokenString,
             refreshToken.Token,
-            new AuthUserDto(userId, email, name, portalRole, adminRoleCode, permissions, mustChangePassword)));
+            new AuthUserDto(userId, email, name, portalRole, adminRoleCode, permissions, mustChangePassword, avatarUrl)));
     }
 }
 
@@ -682,7 +687,8 @@ public sealed class RefreshTokenRequest
 public sealed class RefreshTokenEndpoint(
     IConfiguration configuration,
     IVendorOnboardingRepository repository,
-    ICustomerRepository customerRepository)
+    ICustomerRepository customerRepository,
+    IVendorFileUrlResolver fileUrlResolver)
     : Endpoint<RefreshTokenRequest, Results<Ok<LoginResponse>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -746,6 +752,7 @@ public sealed class RefreshTokenEndpoint(
         string portalRole = role;
         string? adminRoleCode = null;
         IReadOnlyList<string>? permissions = null;
+        string? avatarUrl = null;
 
         if (role == "admin" || role == "super_admin" || role == "verifier" || role == "operations_admin")
         {
@@ -764,21 +771,27 @@ public sealed class RefreshTokenEndpoint(
         }
         else if (role == "customer")
         {
-            var customer = await customerRepository.GetCustomerByEmailAsync(email, ct);
+            var customer = Guid.TryParse(userId, out var customerId)
+                ? await customerRepository.GetCustomerByIdAsync(customerId, ct)
+                : await customerRepository.GetCustomerByEmailAsync(email, ct);
             if (customer != null)
             {
                 name = !string.IsNullOrWhiteSpace(customer.FullName)
                     ? customer.FullName
                     : (customer.Email ?? customer.Phone ?? email);
+                avatarUrl = ProfilePhotoRules.ResolveUrl(customer.ProfilePhotoUrl, fileUrlResolver);
             }
         }
         else
         {
-            var vendor = await repository.GetVendorByEmailAsync(email, ct);
+            var vendor = Guid.TryParse(userId, out var vendorId)
+                ? await repository.GetVendorByIdAsync(vendorId, ct)
+                : await repository.GetVendorByEmailAsync(email, ct);
             if (vendor != null)
             {
                 var profile = await repository.GetVendorProfileAsync(vendor.Id, ct);
                 name = profile?.OwnerName ?? vendor.Email;
+                avatarUrl = ProfilePhotoRules.ResolveUrl(vendor.ProfilePhotoUrl, fileUrlResolver);
             }
         }
 
@@ -802,7 +815,7 @@ public sealed class RefreshTokenEndpoint(
         return TypedResults.Ok(new LoginResponse(
             tokenString,
             newRefreshToken.Token,
-            new AuthUserDto(userId, email, name, portalRole, adminRoleCode, permissions)));
+            new AuthUserDto(userId, email, name, portalRole, adminRoleCode, permissions, AvatarUrl: avatarUrl)));
     }
 }
 
@@ -844,7 +857,10 @@ public sealed class ExchangeImpersonationRequest
 
 public sealed class ExchangeImpersonationEndpoint(
     IConfiguration configuration,
-    IMediator mediator)
+    IMediator mediator,
+    ICustomerRepository customerRepository,
+    IVendorOnboardingRepository vendorRepository,
+    IVendorFileUrlResolver fileUrlResolver)
     : Endpoint<ExchangeImpersonationRequest, Results<Ok<LoginResponse>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -883,11 +899,23 @@ public sealed class ExchangeImpersonationEndpoint(
             extraClaims: extra,
             expirationMinutesOverride: 60);
 
+        string? avatarUrl = null;
+        if (portalRole == "customer")
+        {
+            var customer = await customerRepository.GetCustomerByIdAsync(data.TargetId, ct);
+            avatarUrl = ProfilePhotoRules.ResolveUrl(customer?.ProfilePhotoUrl, fileUrlResolver);
+        }
+        else
+        {
+            var vendor = await vendorRepository.GetVendorByIdAsync(data.TargetId, ct);
+            avatarUrl = ProfilePhotoRules.ResolveUrl(vendor?.ProfilePhotoUrl, fileUrlResolver);
+        }
+
         // No refresh token for impersonation sessions
         return TypedResults.Ok(new LoginResponse(
             tokenString,
             string.Empty,
-            new AuthUserDto(data.TargetId.ToString(), data.Email, data.Name, portalRole)));
+            new AuthUserDto(data.TargetId.ToString(), data.Email, data.Name, portalRole, AvatarUrl: avatarUrl)));
     }
 }
 

@@ -15,7 +15,8 @@ public sealed record AdminCustomerListItemDto(
     bool IsEmailVerified,
     DateTimeOffset? LastLoginAt,
     DateTimeOffset CreatedAt,
-    int OrderCount);
+    int OrderCount,
+    string? ProfilePhotoUrl = null);
 
 public sealed record AdminCustomerDetailDto(
     string Id,
@@ -27,7 +28,8 @@ public sealed record AdminCustomerDetailDto(
     DateTimeOffset CreatedAt,
     IReadOnlyList<AdminCustomerAddressDto> Addresses,
     IReadOnlyList<AdminCustomerOrderSummaryDto> RecentOrders,
-    int OrderCount);
+    int OrderCount,
+    string? ProfilePhotoUrl = null);
 
 public sealed record AdminCustomerAddressDto(
     string Id,

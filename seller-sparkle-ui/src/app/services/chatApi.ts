@@ -15,6 +15,7 @@ export interface ChatSessionApi {
   isClosed: boolean;
   /** Unread messages from the other party (Customer→Admin for admin inbox). */
   unreadCount?: number;
+  customerProfilePhotoUrl?: string | null;
 }
 
 export interface AdminChatSessionListResult {

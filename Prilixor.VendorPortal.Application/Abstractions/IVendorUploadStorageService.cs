@@ -9,7 +9,8 @@ public enum VendorFileFolderType
     RentalIcons,
     OrderImages,
     WebsiteHero,
-    Prescriptions
+    Prescriptions,
+    ProfilePhotos
 }
 
 public sealed record VendorFilePersistResult(

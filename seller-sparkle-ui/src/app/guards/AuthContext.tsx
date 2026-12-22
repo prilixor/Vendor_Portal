@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { Role, User } from "@/app/models";
 import { authApi, RegisterCustomerResponse } from "@/app/services/authApi";
 import { vendorOnboardingApi } from "@/app/services/vendorOnboardingApi";
+import { customerApi } from "@/app/services/customerApi";
 import {
   ADMIN_USER_KEY,
   PORTAL_USER_KEY,
@@ -114,6 +115,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       cancelled = true;
     };
   }, [isHydrating]);
+
+  useEffect(() => {
+    if (!user || (user.role !== "customer" && user.role !== "vendor")) return;
+    let cancelled = false;
+    const syncPhoto = async () => {
+      try {
+        const photoUrl =
+          user.role === "customer"
+            ? (await customerApi.getProfile()).profilePhotoUrl
+            : (await vendorOnboardingApi.getVendorProfile(user.id)).profilePhotoUrl;
+        if (cancelled) return;
+        const nextUrl = photoUrl?.trim() || undefined;
+        if ((user.avatarUrl ?? undefined) === nextUrl) return;
+        setSessionUser({ ...user, avatarUrl: nextUrl });
+      } catch {
+        // Keep the stored avatar if the profile request fails.
+      }
+    };
+    void syncPhoto();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.role]);
 
   const logout = () => {
     // Impersonation is tab-scoped — never wipe the admin session in other tabs.

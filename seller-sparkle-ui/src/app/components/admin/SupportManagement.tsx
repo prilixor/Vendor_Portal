@@ -6,7 +6,6 @@ import {
   Ticket, 
   MessageSquare, 
   Search, 
-  User, 
   CheckCircle2, 
   XCircle, 
   AlertCircle,
@@ -40,6 +39,7 @@ import {
 import { supportApi, SupportTicketDto, SupportMessageDto } from "@/app/services/supportApi";
 import { useAuth } from "@/app/guards/AuthContext";
 import { cn } from "@/app/helpers/utils";
+import { AdminProfileAvatar, vendorInitials } from "@/app/components/shared/AdminProfileAvatar";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 
@@ -380,9 +380,12 @@ export default function SupportManagement() {
 
                       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted">
-                            <User className="h-3.5 w-3.5 text-muted-foreground" />
-                          </div>
+                          <AdminProfileAvatar
+                            photoUrl={t.vendorProfilePhotoUrl}
+                            initials={vendorInitials(t.vendorBusinessName, t.vendorEmail)}
+                            className="h-6 w-6"
+                            fallbackClassName="bg-muted text-[10px] text-muted-foreground"
+                          />
                           <span className="truncate text-xs font-medium text-foreground/80" title={vendorLabel}>
                             {vendorLabel}
                           </span>
@@ -429,9 +432,12 @@ export default function SupportManagement() {
                   <ChevronLeft className="h-5 w-5 transition-transform group-hover:-translate-x-0.5" strokeWidth={2.2} />
                 </button>
                 <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
-                  <div className={cn("hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-inner sm:flex", getStatusBadge(selectedTicket.status))}>
-                    {getStatusIcon(selectedTicket.status)}
-                  </div>
+                  <AdminProfileAvatar
+                    photoUrl={selectedTicket.vendorProfilePhotoUrl}
+                    initials={vendorInitials(selectedTicket.vendorBusinessName, selectedTicket.vendorEmail)}
+                    className="hidden h-12 w-12 rounded-2xl sm:flex"
+                    fallbackClassName="rounded-2xl bg-primary/10 text-primary"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="mb-0.5 flex flex-wrap items-center gap-2">
                       <h2 className="truncate text-base font-extrabold tracking-tight sm:text-lg">{selectedTicket.ticketNumber}</h2>

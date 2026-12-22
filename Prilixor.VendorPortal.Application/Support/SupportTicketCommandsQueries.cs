@@ -3,6 +3,7 @@ using MediatR;
 using Prilixor.Shared.Abstractions.CQRS;
 using Prilixor.Shared.Models;
 using Prilixor.VendorPortal.Application.Abstractions;
+using Prilixor.VendorPortal.Application.Common;
 using Prilixor.VendorPortal.Application.Onboarding;
 using Prilixor.VendorPortal.Domain.Support;
 using Prilixor.VendorPortal.Domain.Vendors;
@@ -320,7 +321,9 @@ internal sealed class SendSupportMessageCommandHandler(
 
 public sealed record GetAllSupportTicketsQuery() : IQuery<List<SupportTicketDto>>;
 
-internal sealed class GetAllSupportTicketsQueryHandler(IVendorOnboardingRepository repository)
+internal sealed class GetAllSupportTicketsQueryHandler(
+    IVendorOnboardingRepository repository,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetAllSupportTicketsQuery, List<SupportTicketDto>>
 {
     public async Task<Result<List<SupportTicketDto>>> Handle(GetAllSupportTicketsQuery request, CancellationToken cancellationToken)
@@ -372,7 +375,8 @@ internal sealed class GetAllSupportTicketsQueryHandler(IVendorOnboardingReposito
                     t.CreatedOnUtc.ToSafeDateTimeOffset(),
                     activityAt,
                     latestMessage,
-                    unread),
+                    unread,
+                    ProfilePhotoRules.ResolveUrl(t.Vendor?.ProfilePhotoUrl, fileUrlResolver)),
                 SortAt = activityAt,
                 Unread = unread
             };
@@ -410,7 +414,9 @@ public sealed class GetAdminSupportTicketListQueryValidator : AbstractValidator<
     }
 }
 
-internal sealed class GetAdminSupportTicketListQueryHandler(IVendorOnboardingRepository repository)
+internal sealed class GetAdminSupportTicketListQueryHandler(
+    IVendorOnboardingRepository repository,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetAdminSupportTicketListQuery, AdminSupportTicketListResult>
 {
     public async Task<Result<AdminSupportTicketListResult>> Handle(
@@ -428,7 +434,7 @@ internal sealed class GetAdminSupportTicketListQueryHandler(IVendorOnboardingRep
             request.UnreadOnly);
         return Result.Success(new AdminSupportTicketListResult
         {
-            Items = tickets.Select(SupportTicketAdminMapping.ToDto).ToList(),
+            Items = tickets.Select(t => SupportTicketAdminMapping.ToDto(t, fileUrlResolver)).ToList(),
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize,
@@ -438,7 +444,9 @@ internal sealed class GetAdminSupportTicketListQueryHandler(IVendorOnboardingRep
 
 public sealed record GetAdminSupportTicketQuery(Guid TicketId) : IQuery<SupportTicketDto>;
 
-internal sealed class GetAdminSupportTicketQueryHandler(IVendorOnboardingRepository repository)
+internal sealed class GetAdminSupportTicketQueryHandler(
+    IVendorOnboardingRepository repository,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetAdminSupportTicketQuery, SupportTicketDto>
 {
     public async Task<Result<SupportTicketDto>> Handle(
@@ -449,13 +457,13 @@ internal sealed class GetAdminSupportTicketQueryHandler(IVendorOnboardingReposit
         if (ticket is null || ticket.IsDeleted)
             return Result.Failure<SupportTicketDto>(new Error("support.not_found", "Support ticket not found.", ErrorCategory.NotFound));
 
-        return Result.Success(SupportTicketAdminMapping.ToDto(ticket));
+        return Result.Success(SupportTicketAdminMapping.ToDto(ticket, fileUrlResolver));
     }
 }
 
 file static class SupportTicketAdminMapping
 {
-    public static SupportTicketDto ToDto(SupportTicket ticket)
+    public static SupportTicketDto ToDto(SupportTicket ticket, IVendorFileUrlResolver fileUrlResolver)
     {
         SupportMessageDto? latestMessage = null;
         var latestMsg = ticket.Messages?
@@ -501,7 +509,8 @@ file static class SupportTicketAdminMapping
             ticket.CreatedOnUtc.ToSafeDateTimeOffset(),
             activityAt,
             latestMessage,
-            unread);
+            unread,
+            ProfilePhotoRules.ResolveUrl(ticket.Vendor?.ProfilePhotoUrl, fileUrlResolver));
     }
 }
 

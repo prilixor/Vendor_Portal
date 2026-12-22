@@ -4821,7 +4821,8 @@ public sealed class CustomerRepository(
             c.IsEmailVerified,
             c.LastLoginAt,
             c.CreatedOnUtc,
-            countMap.GetValueOrDefault(c.Id))).ToList();
+            countMap.GetValueOrDefault(c.Id),
+            ProfilePhotoRules.ResolveUrl(c.ProfilePhotoUrl, fileUrlResolver))).ToList();
     }
 
     public Task<int> CountCustomersForAdminAsync(string? search, CancellationToken cancellationToken)
@@ -4874,7 +4875,8 @@ public sealed class CustomerRepository(
             orders.Select(o => new AdminCustomerOrderSummaryDto(
                 o.Id.ToString(), o.OrderNumber, o.Status, o.TotalAmount, o.CreatedOnUtc,
                 o.PlacedByAdminId?.ToString())).ToList(),
-            orderCount);
+            orderCount,
+            ProfilePhotoRules.ResolveUrl(c.ProfilePhotoUrl, fileUrlResolver));
     }
 
     public async Task<List<AdminOrderableListingDto>> SearchOrderableListingsForAdminAsync(

@@ -6,6 +6,7 @@ using Prilixor.VendorPortal.API.Extensions;
 using Prilixor.VendorPortal.API.Services;
 using Prilixor.VendorPortal.Application.Abstractions;
 using Prilixor.VendorPortal.Application.Auth;
+using Prilixor.VendorPortal.Application.Common;
 using Prilixor.VendorPortal.Domain.Auth;
 using Prilixor.VendorPortal.Domain.Options;
 
@@ -43,7 +44,9 @@ public sealed class SendCustomerLoginOtpEndpoint(IMediator mediator)
 public sealed class LoginCustomerWithPhoneOtpEndpoint(
     IMediator mediator,
     IConfiguration configuration,
-    IVendorOnboardingRepository repository)
+    IVendorOnboardingRepository repository,
+    ICustomerRepository customerRepository,
+    IVendorFileUrlResolver fileUrlResolver)
     : Endpoint<LoginCustomerWithPhoneOtpRequest, Results<Ok<LoginResponse>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -87,9 +90,12 @@ public sealed class LoginCustomerWithPhoneOtpEndpoint(
         await repository.AddRefreshTokenAsync(refreshToken, ct);
         await repository.SaveChangesAsync(ct);
 
+        var account = await customerRepository.GetCustomerByIdAsync(customer.Id, ct);
+        var avatarUrl = ProfilePhotoRules.ResolveUrl(account?.ProfilePhotoUrl, fileUrlResolver);
+
         return TypedResults.Ok(new LoginResponse(
             tokenString,
             refreshToken.Token,
-            new AuthUserDto(userId, customer.Email, customer.Name, "customer")));
+            new AuthUserDto(userId, customer.Email, customer.Name, "customer", AvatarUrl: avatarUrl)));
     }
 }

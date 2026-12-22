@@ -6,6 +6,8 @@ import '../../core/providers/vendor_profile_provider.dart';
 import '../../core/providers/vendor_support_provider.dart';
 import '../../core/theme.dart';
 import '../../core/utils/indian_mobile_phone.dart';
+import '../../core/utils/vendor_photo_picker.dart';
+import '../../shared/widgets/vendor_profile_photo.dart';
 import '../products/products_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../auth/login_screen.dart';
@@ -14,9 +16,14 @@ import '../service_areas/service_areas_screen.dart';
 import '../support/support_chat_screen.dart';
 import 'settings_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _logout(BuildContext context) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     await auth.logout();
@@ -24,6 +31,35 @@ class ProfileScreen extends StatelessWidget {
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
+    );
+  }
+
+  Future<void> _changePhoto() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final vendorId = auth.vendorId;
+    if (vendorId == null || vendorId.isEmpty) return;
+
+    final source = await showVendorPhotoSourceSheet(context);
+    if (source == null || !mounted) return;
+    final files = await pickVendorPhotoFiles(source: source, maxCount: 1);
+    if (files.isEmpty || !mounted) return;
+
+    final provider = Provider.of<VendorProfileProvider>(context, listen: false);
+    final ok = await provider.uploadProfilePhoto(vendorId: vendorId, file: files.first);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? 'Profile photo updated.' : (provider.error ?? 'Failed to upload photo.'))),
+    );
+  }
+
+  Future<void> _removePhoto() async {
+    final vendorId = Provider.of<AuthProvider>(context, listen: false).vendorId;
+    if (vendorId == null || vendorId.isEmpty) return;
+    final provider = Provider.of<VendorProfileProvider>(context, listen: false);
+    final ok = await provider.removeProfilePhoto(vendorId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? 'Profile photo removed.' : (provider.error ?? 'Failed to remove photo.'))),
     );
   }
 
@@ -50,21 +86,29 @@ class ProfileScreen extends StatelessWidget {
         children: [
           const SizedBox(height: 8),
           Center(
-            child: Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.storefront_rounded,
-                size: 44,
-                color: Color(0xFF6C63FF),
-              ),
+            child: VendorProfilePhoto(
+              photoUrl: profile?.profilePhotoUrl,
+              onTap: _changePhoto,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton(
+                onPressed: _changePhoto,
+                child: Text(
+                  (profile?.profilePhotoUrl ?? '').trim().isEmpty ? 'Upload photo' : 'Change photo',
+                ),
+              ),
+              if ((profile?.profilePhotoUrl ?? '').trim().isNotEmpty)
+                TextButton(
+                  onPressed: _removePhoto,
+                  child: const Text('Remove photo'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
             name,
             textAlign: TextAlign.center,

@@ -8,7 +8,6 @@ import {
   MessageSquare,
   RefreshCw,
   Search,
-  User,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -22,6 +21,7 @@ import { Input } from "@/app/components/ui/input";
 import { ScrollArea } from "@/app/components/ui/scroll-area";
 import { isSameChatDay } from "@/app/helpers/chatDayLabel";
 import { cn } from "@/app/helpers/utils";
+import { AdminProfileAvatar, personInitials } from "@/app/components/shared/AdminProfileAvatar";
 
 const SESSIONS_POLL_MS = 10000;
 const MESSAGES_POLL_MS = 5000;
@@ -270,9 +270,12 @@ export default function AdminCustomerChats() {
 
                       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
-                            <User className="h-3.5 w-3.5" />
-                          </div>
+                          <AdminProfileAvatar
+                            photoUrl={s.customerProfilePhotoUrl}
+                            initials={personInitials(s.customerName)}
+                            className="h-6 w-6"
+                            fallbackClassName="bg-teal-50 text-[10px] text-teal-700 dark:bg-teal-950/40 dark:text-teal-300"
+                          />
                           <span
                             className="truncate text-xs font-medium text-teal-700 dark:text-teal-300"
                             title={s.customerName}
@@ -331,9 +334,12 @@ export default function AdminCustomerChats() {
                   >
                     <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" strokeWidth={2.2} />
                   </button>
-                  <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-inner sm:flex">
-                    <User className="h-5 w-5" />
-                  </div>
+                  <AdminProfileAvatar
+                    photoUrl={activeSession.customerProfilePhotoUrl}
+                    initials={personInitials(activeSession.customerName)}
+                    className="hidden h-12 w-12 sm:flex"
+                    fallbackClassName="bg-primary/10 text-primary"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="min-w-0 break-words text-base font-extrabold tracking-tight text-teal-700 dark:text-teal-300 sm:text-lg">

@@ -102,12 +102,16 @@ public sealed class VendorOnboardingRepository(
                 v.Profile != null && !v.Profile.IsDeleted ? v.Profile.OwnerName : null,
                 v.Profile != null && !v.Profile.IsDeleted ? v.Profile.City : null,
                 v.Documents.Count(d => !d.IsDeleted),
-                v.ProductListings.Count(l => !l.IsDeleted)))
+                v.ProductListings.Count(l => !l.IsDeleted),
+                v.ProfilePhotoUrl))
             .ToListAsync(cancellationToken);
 
         return new AdminVendorListResult
         {
-            Items = rows,
+            Items = rows.Select(r => r with
+            {
+                ProfilePhotoUrl = ProfilePhotoRules.ResolveUrl(r.ProfilePhotoUrl, fileUrlResolver)
+            }).ToList(),
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize,
@@ -154,12 +158,16 @@ public sealed class VendorOnboardingRepository(
                 v.AccountStatus,
                 v.RegistrationStage,
                 v.IsEmailVerified,
-                v.Profile != null && !v.Profile.IsDeleted ? v.Profile.BusinessName : null))
+                v.Profile != null && !v.Profile.IsDeleted ? v.Profile.BusinessName : null,
+                v.ProfilePhotoUrl))
             .ToListAsync(cancellationToken);
 
         return new AdminVerificationListResult
         {
-            Items = rows,
+            Items = rows.Select(r => r with
+            {
+                ProfilePhotoUrl = ProfilePhotoRules.ResolveUrl(r.ProfilePhotoUrl, fileUrlResolver)
+            }).ToList(),
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize,

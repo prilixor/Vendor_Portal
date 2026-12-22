@@ -3,7 +3,7 @@ import { Bell, LogOut, Sun, Moon, ChevronDown, ShoppingCart, Settings } from "lu
 import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/app/guards/AuthContext";
 import { Button } from "@/app/components/ui/button";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/app/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -206,8 +206,11 @@ export const TopBar = ({ onMenuClick, variant = "vendor" }: TopBarProps) => {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button type="button" className="relative z-10 flex items-center gap-2 rounded-lg p-1 pr-2 hover:bg-muted transition-colors">
-                <Avatar className="h-8 w-8">
-                  <AvatarFallback className="bg-gradient-primary text-xs font-semibold text-primary-foreground">
+                <Avatar key={user?.avatarUrl || "no-photo"} className="h-8 w-8">
+                  {user?.avatarUrl ? (
+                    <AvatarImage src={user.avatarUrl} alt={user.name} className="object-cover" />
+                  ) : null}
+                  <AvatarFallback delayMs={0} className="bg-gradient-primary text-xs font-semibold text-primary-foreground">
                     {initials}
                   </AvatarFallback>
                 </Avatar>

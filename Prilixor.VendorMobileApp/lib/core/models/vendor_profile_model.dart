@@ -14,6 +14,7 @@ class VendorProfile {
   final double? longitude;
   final bool onboardingCompleted;
   final bool isPhoneVerified;
+  final String? profilePhotoUrl;
 
   const VendorProfile({
     required this.id,
@@ -31,6 +32,7 @@ class VendorProfile {
     this.longitude,
     required this.onboardingCompleted,
     this.isPhoneVerified = false,
+    this.profilePhotoUrl,
   });
 
   Map<String, dynamic> toUpsertPayload() => {
@@ -78,6 +80,7 @@ class VendorProfile {
       longitude: longitude ?? this.longitude,
       onboardingCompleted: onboardingCompleted,
       isPhoneVerified: isPhoneVerified ?? this.isPhoneVerified,
+      profilePhotoUrl: profilePhotoUrl,
     );
   }
 
@@ -106,6 +109,7 @@ class VendorProfile {
       longitude: lng,
       onboardingCompleted: json['onboardingCompleted'] == true,
       isPhoneVerified: json['isPhoneVerified'] == true || json['phoneVerified'] == true,
+      profilePhotoUrl: json['profilePhotoUrl']?.toString(),
     );
   }
 }

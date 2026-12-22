@@ -13,6 +13,8 @@ import '../../shared/widgets/indian_mobile_field.dart';
 import '../../shared/widgets/phone_otp_dialog.dart';
 import '../../shared/widgets/required_field_ux.dart';
 import '../../shared/widgets/legal_policy_links.dart';
+import '../../shared/widgets/vendor_profile_photo.dart';
+import '../../core/utils/vendor_photo_picker.dart';
 import 'delete_account_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -84,6 +86,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             .fetchProfile(vendorId);
       }
     }
+  }
+
+  Future<void> _changePhoto() async {
+    final vendorId = Provider.of<AuthProvider>(context, listen: false).vendorId;
+    if (vendorId == null || vendorId.isEmpty) return;
+    final source = await showVendorPhotoSourceSheet(context);
+    if (source == null || !mounted) return;
+    final files = await pickVendorPhotoFiles(source: source, maxCount: 1);
+    if (files.isEmpty || !mounted) return;
+    final provider = Provider.of<VendorProfileProvider>(context, listen: false);
+    final ok = await provider.uploadProfilePhoto(vendorId: vendorId, file: files.first);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? 'Profile photo updated.' : (provider.error ?? 'Failed to upload photo.'))),
+    );
+  }
+
+  Future<void> _removePhoto() async {
+    final vendorId = Provider.of<AuthProvider>(context, listen: false).vendorId;
+    if (vendorId == null || vendorId.isEmpty) return;
+    final provider = Provider.of<VendorProfileProvider>(context, listen: false);
+    final ok = await provider.removeProfilePhoto(vendorId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? 'Profile photo removed.' : (provider.error ?? 'Failed to remove photo.'))),
+    );
   }
 
   Future<void> _save() async {
@@ -161,7 +189,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   auth.email ?? '',
                   style: TextStyle(color: colors.textMuted, fontSize: 13),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+                Center(
+                  child: VendorProfilePhoto(
+                    photoUrl: provider.profile?.profilePhotoUrl,
+                    onTap: provider.saving ? null : _changePhoto,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: provider.saving ? null : _changePhoto,
+                      child: Text(
+                        (provider.profile?.profilePhotoUrl ?? '').trim().isEmpty
+                            ? 'Upload photo'
+                            : 'Change photo',
+                      ),
+                    ),
+                    if ((provider.profile?.profilePhotoUrl ?? '').trim().isNotEmpty)
+                      TextButton(
+                        onPressed: provider.saving ? null : _removePhoto,
+                        child: const Text('Remove photo'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 if (provider.profile == null) ...[
                   Container(
                     padding: const EdgeInsets.all(14),

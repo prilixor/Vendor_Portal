@@ -90,6 +90,7 @@ public class ApplicationDbContext : DbContext
             entity.Property(x => x.Email).HasColumnName("email");
             entity.Property(x => x.SupportPhone).HasColumnName("support_phone").IsRequired(false);
             entity.Property(x => x.PhoneVerifiedAt).HasColumnName("phone_verified_at").IsRequired(false);
+            entity.Property(x => x.ProfilePhotoUrl).HasColumnName("profile_photo_url").IsRequired(false);
             entity.Property(x => x.PasswordHash).HasColumnName("password_hash");
             entity.Property(x => x.IsEmailVerified).HasColumnName("email_verified");
             entity.Property(x => x.EmailVerificationToken).HasColumnName("email_verification_token");

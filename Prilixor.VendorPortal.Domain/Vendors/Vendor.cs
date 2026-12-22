@@ -8,6 +8,8 @@ public class Vendor : AuditableEntity<Guid>, ISoftDelete
     public string Email { get; set; } = string.Empty;
     public string? SupportPhone { get; set; }
     public DateTimeOffset? PhoneVerifiedAt { get; set; }
+    /// <summary>Optional S3/local stored reference for the account profile photo.</summary>
+    public string? ProfilePhotoUrl { get; set; }
     public string PasswordHash { get; set; } = string.Empty;
     public bool IsEmailVerified { get; set; }
     [NotMapped]

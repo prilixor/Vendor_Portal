@@ -24,6 +24,7 @@ import { vendorOnboardingApi } from "@/app/services/vendorOnboardingApi";
 import { getUserFriendlyMessage } from "@/app/utils/errorMessages";
 import { cn, retryOriginalOnImageError } from "@/app/helpers/utils";
 import { CopyableEmail } from "@/app/components/shared/CopyableEmail";
+import { AdminProfileAvatar, vendorInitials } from "@/app/components/shared/AdminProfileAvatar";
 import { AdminServiceAreaRadiusDialog } from "@/app/components/admin/AdminServiceAreaRadiusDialog";
 import { useAuth } from "@/app/guards/AuthContext";
 import { ADMIN_PERMISSIONS } from "@/app/helpers/adminNav";
@@ -761,9 +762,13 @@ const Verification = () => {
                     <tr key={v.id} className="hover:bg-muted/20">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-soft text-primary">
-                            <Building2 className="h-4 w-4" />
-                          </div>
+                          <AdminProfileAvatar
+                            photoUrl={v.profilePhotoUrl}
+                            initials={vendorInitials(v.businessName, v.email)}
+                            fallback={<Building2 className="h-4 w-4" />}
+                            className="h-9 w-9 rounded-lg"
+                            fallbackClassName="rounded-lg bg-gradient-soft text-primary"
+                          />
                           <div className="min-w-0">
                             <p className="font-medium truncate" title={businessName}>{businessName}</p>
                             <p className="text-xs text-muted-foreground truncate" title={v.email}>
@@ -804,10 +809,19 @@ const Verification = () => {
             <div className="max-h-[calc(100vh-16rem)] overflow-y-auto px-1">
               <div className="space-y-5">
               <div className="rounded-xl border border-border bg-gradient-soft p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold">{vendorProfile?.businessName || selected.email}</h3>
-                    <p className="text-sm text-muted-foreground">Registration Stage: {selected.registrationStage}</p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <AdminProfileAvatar
+                      photoUrl={vendorProfile?.profilePhotoUrl || selected.profilePhotoUrl}
+                      initials={vendorInitials(vendorProfile?.businessName || selected.businessName, selected.email)}
+                      fallback={<Building2 className="h-5 w-5" />}
+                      className="h-12 w-12 rounded-xl"
+                      fallbackClassName="rounded-xl bg-background text-primary"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-bold">{vendorProfile?.businessName || selected.email}</h3>
+                      <p className="text-sm text-muted-foreground">Registration Stage: {selected.registrationStage}</p>
+                    </div>
                   </div>
                   <StatusBadge status={selected.accountStatus as "pending" | "approved" | "rejected" | "under_review"} />
                 </div>

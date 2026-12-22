@@ -15,7 +15,7 @@ import { customerApi } from "@/app/services/customerApi";
 import { customerNav, guestCustomerNav } from "@/app/helpers/navigation";
 import { getVendorPortalHref } from "@/app/helpers/portalHost";
 import { Button } from "@/app/components/ui/button";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/app/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -121,8 +121,11 @@ export function CustomerStoreHeader() {
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-2 rounded-lg p-1 hover:bg-muted transition-colors md:pr-2">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback className="bg-gradient-primary text-xs font-semibold text-primary-foreground">
+                  <Avatar key={user?.avatarUrl || "no-photo"} className="h-8 w-8">
+                    {user?.avatarUrl ? (
+                      <AvatarImage src={user.avatarUrl} alt={user.name} className="object-cover" />
+                    ) : null}
+                    <AvatarFallback delayMs={0} className="bg-gradient-primary text-xs font-semibold text-primary-foreground">
                       {initials}
                     </AvatarFallback>
                   </Avatar>

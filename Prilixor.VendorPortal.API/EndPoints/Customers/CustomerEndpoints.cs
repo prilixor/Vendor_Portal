@@ -478,6 +478,62 @@ public sealed class UpdateCustomerProfileEndpoint(IMediator mediator)
     }
 }
 
+public sealed class UploadCustomerProfilePhotoEndpoint(IMediator mediator)
+    : EndpointWithoutRequest<Results<Ok<CustomerProfileDto>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Post("me/profile/photo");
+        AuthSchemes(JwtBearerDefaults.AuthenticationScheme);
+        Policies("CustomerOnly");
+        Group<CustomersRouteGroup>();
+        AllowFileUploads();
+        DontAutoTag();
+        Options(x => x.WithTags("Customers"));
+    }
+
+    public override async Task<Results<Ok<CustomerProfileDto>, ProblemHttpResult>> ExecuteAsync(CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var customerId))
+            return TypedResults.Problem(title: "auth.forbidden", detail: "Invalid token.", statusCode: 401);
+
+        var file = Files.FirstOrDefault();
+        if (file is null || file.Length <= 0)
+            return TypedResults.Problem(title: "customers.profile_photo.missing_file", detail: "Choose a photo to upload.", statusCode: 400);
+
+        await using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+        var publicBase = new Uri($"{HttpContext.Request.Scheme}://{HttpContext.Request.Host}");
+        var result = await mediator.Send(
+            new UploadCustomerProfilePhotoCommand(customerId, file.FileName, file.ContentType, ms.ToArray(), publicBase),
+            ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
+public sealed class DeleteCustomerProfilePhotoEndpoint(IMediator mediator)
+    : EndpointWithoutRequest<Results<Ok<CustomerProfileDto>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Delete("me/profile/photo");
+        AuthSchemes(JwtBearerDefaults.AuthenticationScheme);
+        Policies("CustomerOnly");
+        Group<CustomersRouteGroup>();
+        DontAutoTag();
+        Options(x => x.WithTags("Customers"));
+    }
+
+    public override async Task<Results<Ok<CustomerProfileDto>, ProblemHttpResult>> ExecuteAsync(CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var customerId))
+            return TypedResults.Problem(title: "auth.forbidden", detail: "Invalid token.", statusCode: 401);
+
+        var result = await mediator.Send(new DeleteCustomerProfilePhotoCommand(customerId), ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
 public sealed class GetCustomerAddressesEndpoint(IMediator mediator)
     : EndpointWithoutRequest<Results<Ok<List<CustomerAddressDto>>, ProblemHttpResult>>
 {

@@ -46,7 +46,7 @@ Defined in `lib/core/config/app_urls.dart` and wired through `ApiClient`.
 | Notifications | Alerts tab | Done — unread badge, mark read, web deep links |
 | Chats (legacy customer↔vendor) | — | Removed — customers chat with Admin; vendors use BlinksMed Support |
 | BlinksMed Support | Home FAB (scroll-aware) + Profile badge + onboarding help | Done — Vendor ↔ Admin (AI + tickets) |
-| Settings / Profile | Profile → Settings | Done (owner name, phone, password) |
+| Settings / Profile | Profile → Settings | Done (owner name, phone, password, optional profile photo) |
 | Pending approval banner | Shell banner | Done |
 | Dashboard | Home tab | Done — KPI strip, activity, top listings |
 | Onboarding | Profile → Onboarding | Done — profile, docs, bank, submit |

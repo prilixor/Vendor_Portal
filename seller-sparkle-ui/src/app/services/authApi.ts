@@ -16,6 +16,7 @@ export interface LoginResponse {
     email: string;
     name: string;
     role: string;
+    avatarUrl?: string | null;
   };
 }
 
@@ -114,6 +115,7 @@ export const authApi = {
         email: response.user.email,
         name: response.user.name,
         role: response.user.role as Role,
+        avatarUrl: response.user.avatarUrl ?? undefined,
       },
     };
   },
@@ -226,6 +228,7 @@ export const authApi = {
         email: response.user.email,
         name: response.user.name,
         role: response.user.role as Role,
+        avatarUrl: response.user.avatarUrl ?? undefined,
       },
     };
   },

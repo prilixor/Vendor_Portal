@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/auth/auth_provider.dart';
@@ -5,9 +6,11 @@ import '../../core/auth/phone_otp_setting.dart';
 import '../../core/providers/profile_provider.dart';
 import '../../core/theme.dart';
 import '../../core/utils/indian_mobile_phone.dart';
+import '../../core/utils/platform_file_payload.dart';
 import '../../shared/widgets/brand_page_loader.dart';
 import '../../shared/widgets/indian_mobile_field.dart';
 import '../../shared/widgets/phone_otp_dialog.dart';
+import '../../shared/widgets/profile_photo_avatar.dart';
 import '../../shared/widgets/required_field_ux.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -113,6 +116,58 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Future<void> _pickProfilePhoto() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    if (file.size > 5 * 1024 * 1024) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo must be at most 5 MB.')),
+      );
+      return;
+    }
+    final path = safePlatformFilePath(file);
+    final bytes = file.bytes;
+    if ((bytes == null || bytes.isEmpty) && (path == null || path.isEmpty)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not read that photo. Try another image.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final provider = Provider.of<ProfileProvider>(context, listen: false);
+    final ok = await provider.uploadProfilePhoto(
+      fileName: file.name,
+      path: path,
+      bytes: bytes,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? 'Profile photo updated.' : (provider.errorMessage ?? 'Failed to upload photo.')),
+        backgroundColor: ok ? Colors.green : Colors.redAccent,
+      ),
+    );
+  }
+
+  Future<void> _removeProfilePhoto() async {
+    final provider = Provider.of<ProfileProvider>(context, listen: false);
+    final ok = await provider.removeProfilePhoto();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? 'Profile photo removed.' : (provider.errorMessage ?? 'Failed to remove photo.')),
+        backgroundColor: ok ? Colors.green : Colors.redAccent,
+      ),
+    );
+  }
+
   Future<void> _resendVerificationEmail(String email) async {
     setState(() => _isResendingEmail = true);
     final auth = Provider.of<AuthProvider>(context, listen: false);
@@ -206,6 +261,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Center(
+                      child: ProfilePhotoAvatar(
+                        photoUrl: profile.profilePhotoUrl,
+                        fallbackText: profile.name,
+                        onTap: provider.isLoading ? null : _pickProfilePhoto,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: provider.isLoading ? null : _pickProfilePhoto,
+                          child: Text(
+                            (profile.profilePhotoUrl ?? '').trim().isEmpty ? 'Upload photo' : 'Change photo',
+                          ),
+                        ),
+                        if ((profile.profilePhotoUrl ?? '').trim().isNotEmpty)
+                          TextButton(
+                            onPressed: provider.isLoading ? null : _removeProfilePhoto,
+                            child: const Text('Remove photo'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     const RequiredFieldsNote(),
                     TextField(
                       controller: _nameController,

@@ -21,6 +21,7 @@ export interface AdminVendorListRow {
   city?: string | null;
   documentCount: number;
   listingCount: number;
+  profilePhotoUrl?: string | null;
 }
 
 export interface AdminVendorListResult {
@@ -37,6 +38,7 @@ export interface AdminVerificationListRow {
   registrationStage: string;
   isEmailVerified: boolean;
   businessName?: string | null;
+  profilePhotoUrl?: string | null;
 }
 
 export interface AdminVerificationListResult {
@@ -174,6 +176,7 @@ export interface VendorProfileDto {
   latitude?: number;
   longitude?: number;
   onboardingCompleted: boolean;
+  profilePhotoUrl?: string | null;
 }
 
 export interface VendorDocumentDto {
@@ -345,6 +348,7 @@ export interface AdminCustomerListItemDto {
   lastLoginAt?: string;
   createdAt: string;
   orderCount: number;
+  profilePhotoUrl?: string | null;
 }
 
 export interface AdminCustomerListResult {
@@ -380,6 +384,7 @@ export interface AdminCustomerDetailDto {
     placedByAdminId?: string;
   }[];
   orderCount: number;
+  profilePhotoUrl?: string | null;
 }
 
 export interface AdminOrderableListingDto {

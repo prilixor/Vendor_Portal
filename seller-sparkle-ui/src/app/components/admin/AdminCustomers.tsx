@@ -19,6 +19,7 @@ import { getUserFriendlyMessage } from "@/app/utils/errorMessages";
 import { formatOrderStatusLabel, formatOrderStatusTitle, orderStatusBadgeSizeClass } from "@/app/helpers/orderStatus";
 import { cn } from "@/app/helpers/utils";
 import { CopyableEmail } from "@/app/components/shared/CopyableEmail";
+import { AdminProfileAvatar, personInitials } from "@/app/components/shared/AdminProfileAvatar";
 
 const PAGE_SIZE = 8;
 const ORDERS_PAGE_SIZE = 10;
@@ -134,12 +135,7 @@ export const AdminCustomers = () => {
       <PageContentGate loading={isLoading} className="min-h-[8rem] py-0">
         <div className={cn("space-y-2 transition-opacity duration-200", isPageChanging && "opacity-50")}>
           {pageRows.map((c) => {
-            const initials = c.fullName
-              .split(/\s+/)
-              .map((n) => n[0])
-              .slice(0, 2)
-              .join("")
-              .toUpperCase() || "?";
+            const initials = personInitials(c.fullName);
             return (
               <Card
                 key={c.id}
@@ -149,9 +145,12 @@ export const AdminCustomers = () => {
                   to={`/admin/customers/${c.id}`}
                   className="flex items-center gap-3 p-4 text-left text-foreground no-underline sm:gap-4"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                    {initials || <UserRound className="h-5 w-5" />}
-                  </div>
+                  <AdminProfileAvatar
+                    photoUrl={c.profilePhotoUrl}
+                    initials={initials}
+                    fallback={<UserRound className="h-5 w-5" />}
+                    fallbackClassName="bg-primary/10 text-primary"
+                  />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate font-semibold text-foreground">{c.fullName}</p>
@@ -304,6 +303,19 @@ export const AdminCustomerDetail = () => {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="p-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <AdminProfileAvatar
+              photoUrl={detail.profilePhotoUrl}
+              initials={personInitials(detail.fullName)}
+              fallback={<UserRound className="h-5 w-5" />}
+              className="h-14 w-14"
+              fallbackClassName="bg-primary/10 text-base text-primary"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{detail.fullName}</p>
+              <p className="truncate text-xs text-muted-foreground">{detail.email || "—"}</p>
+            </div>
+          </div>
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-semibold">Account</h3>
             <Badge variant="outline" className={cn(

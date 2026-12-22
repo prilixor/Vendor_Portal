@@ -16,7 +16,8 @@ public sealed record AdminVendorListRow(
     string? OwnerName,
     string? City,
     int DocumentCount,
-    int ListingCount);
+    int ListingCount,
+    string? ProfilePhotoUrl = null);
 
 public sealed class AdminVendorListResult
 {

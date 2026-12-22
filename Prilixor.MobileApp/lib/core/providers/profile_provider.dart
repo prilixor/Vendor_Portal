@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../api/api_client.dart';
 import '../models/profile_model.dart';
+import '../utils/platform_file_payload.dart';
 
 class ProfileProvider extends ChangeNotifier {
   final ApiClient _apiClient = ApiClient();
@@ -80,6 +81,75 @@ class ProfileProvider extends ChangeNotifier {
           'Failed to update profile.';
     } catch (e) {
       _errorMessage = 'Failed to update profile.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+    return success;
+  }
+
+  Future<bool> uploadProfilePhoto({
+    required String fileName,
+    String? path,
+    List<int>? bytes,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    var success = false;
+    try {
+      final multipart = await multipartFromPickedFile(
+        fileName: fileName,
+        path: path,
+        bytes: bytes,
+      );
+      if (multipart == null) {
+        _errorMessage = 'Could not read that photo. Try another image.';
+        return false;
+      }
+      final response = await _apiClient.dio.post(
+        '/customers/me/profile/photo',
+        data: FormData.fromMap({'file': multipart}),
+      );
+      if (response.statusCode == 200 && response.data is Map) {
+        _profile = ProfileModel.fromJson(Map<String, dynamic>.from(response.data as Map));
+        success = true;
+      }
+    } on DioException catch (e) {
+      _errorMessage = e.response?.data is Map
+          ? (e.response!.data['detail'] ?? e.response!.data['title'])?.toString() ??
+              'Failed to upload photo.'
+          : 'Failed to upload photo.';
+    } catch (_) {
+      _errorMessage = 'Failed to upload photo.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+    return success;
+  }
+
+  Future<bool> removeProfilePhoto() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    var success = false;
+    try {
+      final response = await _apiClient.dio.delete('/customers/me/profile/photo');
+      if ((response.statusCode == 200 || response.statusCode == 204) && response.data is Map) {
+        _profile = ProfileModel.fromJson(Map<String, dynamic>.from(response.data as Map));
+        success = true;
+      } else if (response.statusCode == 200 || response.statusCode == 204) {
+        await fetchProfile();
+        success = true;
+      }
+    } on DioException catch (e) {
+      _errorMessage = e.response?.data is Map
+          ? (e.response!.data['detail'] ?? e.response!.data['title'])?.toString() ??
+              'Failed to remove photo.'
+          : 'Failed to remove photo.';
+    } catch (_) {
+      _errorMessage = 'Failed to remove photo.';
     } finally {
       _isLoading = false;
       notifyListeners();

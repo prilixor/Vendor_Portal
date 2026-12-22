@@ -34,6 +34,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { adminApi, VendorDto, VendorProfileDto, VendorDocumentDto, VendorBankAccountDto, VendorServiceAreaDto, VendorWorkingHourDto, VendorProductListingDto, ProductDto } from "@/app/services/adminApi";
 import { vendorOnboardingApi } from "@/app/services/vendorOnboardingApi";
 import { CopyableEmail } from "@/app/components/shared/CopyableEmail";
+import { AdminProfileAvatar, vendorInitials } from "@/app/components/shared/AdminProfileAvatar";
 import { ListingThumb } from "@/app/components/shared/ListingThumb";
 import { retryOriginalOnImageError, resolveCatalogProductImageUrl, resolveItemImageUrl } from "@/app/helpers/utils";
 
@@ -138,7 +139,6 @@ const getAdminUserId = () => {
 };
 
 import {
-  Building2,
   ChevronLeft,
   ChevronDown,
   Search,
@@ -1108,11 +1108,12 @@ const VendorDetails = () => {
 
         <div className="flex items-start gap-3">
 
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-soft text-primary sm:h-12 sm:w-12">
-
-            <Building2 className="h-5 w-5" />
-
-          </div>
+          <AdminProfileAvatar
+            photoUrl={profile?.profilePhotoUrl}
+            initials={vendorInitials(profile?.businessName, vendor?.email)}
+            className="h-10 w-10 rounded-xl sm:h-12 sm:w-12"
+            fallbackClassName="rounded-xl bg-gradient-soft text-primary"
+          />
 
           <div className="min-w-0 flex-1">
 

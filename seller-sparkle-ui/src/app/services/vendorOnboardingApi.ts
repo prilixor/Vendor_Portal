@@ -16,6 +16,7 @@ export interface VendorProfileApiDto {
   longitude?: number;
   onboardingCompleted: boolean;
   isPhoneVerified?: boolean;
+  profilePhotoUrl?: string | null;
 }
 
 export interface VendorStatusDto {
@@ -787,6 +788,16 @@ export const vendorOnboardingApi = {
 
   upsertVendorProfile(vendorId: string, payload: UpsertVendorProfilePayload) {
     return apiClient.put<VendorProfileApiDto>(`/vendors/${vendorId}/profile`, payload);
+  },
+
+  uploadVendorProfilePhoto(vendorId: string, file: File) {
+    const data = new FormData();
+    data.append("file", file);
+    return apiClient.postForm<VendorProfileApiDto>(`/vendors/${vendorId}/profile/photo`, data);
+  },
+
+  deleteVendorProfilePhoto(vendorId: string) {
+    return apiClient.delete<VendorProfileApiDto>(`/vendors/${vendorId}/profile/photo`);
   },
 
   addVendorDocument(vendorId: string, payload: AddVendorDocumentPayload) {

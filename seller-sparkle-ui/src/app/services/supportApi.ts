@@ -15,6 +15,7 @@ export interface SupportTicketDto {
   status: string;
   vendorEmail?: string;
   vendorBusinessName?: string;
+  vendorProfilePhotoUrl?: string | null;
   createdAt: string;
   updatedAt?: string;
   latestMessage?: SupportMessageDto;

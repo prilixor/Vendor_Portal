@@ -50,6 +50,7 @@ public sealed class CustomerPortalDbContext(DbContextOptions<CustomerPortalDbCon
             entity.Property(x => x.PasswordHash).HasColumnName("password_hash");
             entity.Property(x => x.FullName).HasColumnName("full_name");
             entity.Property(x => x.Phone).HasColumnName("phone").IsRequired(false);
+            entity.Property(x => x.ProfilePhotoUrl).HasColumnName("profile_photo_url").IsRequired(false);
             entity.Property(x => x.PhoneVerifiedAt).HasColumnName("phone_verified_at").IsRequired(false);
             entity.Property(x => x.IsEmailVerified).HasColumnName("email_verified");
             entity.Property(x => x.EmailVerificationToken).HasColumnName("email_verification_token").IsRequired(false);

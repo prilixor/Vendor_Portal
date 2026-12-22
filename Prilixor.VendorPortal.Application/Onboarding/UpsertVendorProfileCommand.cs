@@ -39,7 +39,9 @@ public sealed class UpsertVendorProfileCommandValidator : AbstractValidator<Upse
     }
 }
 
-internal sealed class UpsertVendorProfileCommandHandler(IVendorOnboardingRepository repository)
+internal sealed class UpsertVendorProfileCommandHandler(
+    IVendorOnboardingRepository repository,
+    IVendorFileUrlResolver fileUrlResolver)
     : ICommandHandler<UpsertVendorProfileCommand, VendorProfileDto>
 {
     public async Task<Result<VendorProfileDto>> Handle(UpsertVendorProfileCommand request, CancellationToken cancellationToken)
@@ -150,6 +152,7 @@ internal sealed class UpsertVendorProfileCommandHandler(IVendorOnboardingReposit
             profile.Latitude,
             profile.Longitude,
             profile.OnboardingCompleted,
-            vendor.PhoneVerifiedAt.HasValue));
+            vendor.PhoneVerifiedAt.HasValue,
+            ProfilePhotoRules.ResolveUrl(vendor.ProfilePhotoUrl, fileUrlResolver)));
     }
 }

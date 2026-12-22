@@ -2,6 +2,7 @@ using FluentValidation;
 using Prilixor.Shared.Abstractions.CQRS;
 using Prilixor.Shared.Models;
 using Prilixor.VendorPortal.Application.Abstractions;
+using Prilixor.VendorPortal.Application.Common;
 using Prilixor.VendorPortal.Domain.Customers;
 using Prilixor.VendorPortal.Domain.Vendors;
 
@@ -20,7 +21,8 @@ public sealed record ChatSessionDto(
     string Subject,
     DateTimeOffset LastMessageAt,
     bool IsClosed,
-    int UnreadCount = 0);
+    int UnreadCount = 0,
+    string? CustomerProfilePhotoUrl = null);
 
 public sealed record ChatMessageDto(
     Guid Id,
@@ -68,7 +70,8 @@ internal static class ChatSessionMapping
         string vendorName,
         string counterpartyName,
         string? orderNumber,
-        int unreadCount = 0) =>
+        int unreadCount = 0,
+        string? customerProfilePhotoUrl = null) =>
         new(
             session.Id,
             session.CustomerId,
@@ -82,7 +85,8 @@ internal static class ChatSessionMapping
             session.Subject,
             session.LastMessageAt,
             session.IsClosed,
-            unreadCount);
+            unreadCount,
+            customerProfilePhotoUrl);
 }
 
 // Query: Get Customer Chat Sessions
@@ -172,7 +176,9 @@ internal sealed class GetVendorChatSessionsQueryHandler(ICustomerRepository cust
 // Query: Get Admin Chat Sessions (Customer ↔ Admin)
 public sealed record GetAdminChatSessionsQuery : IQuery<List<ChatSessionDto>>;
 
-internal sealed class GetAdminChatSessionsQueryHandler(ICustomerRepository customers)
+internal sealed class GetAdminChatSessionsQueryHandler(
+    ICustomerRepository customers,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetAdminChatSessionsQuery, List<ChatSessionDto>>
 {
     public async Task<Result<List<ChatSessionDto>>> Handle(
@@ -203,7 +209,14 @@ internal sealed class GetAdminChatSessionsQueryHandler(ICustomerRepository custo
             var (vendorName, counterpartyName) = await ChatSessionMapping.ResolveNamesAsync(customers, s, cancellationToken, orderStatus);
 
             unreadBySession.TryGetValue(s.Id, out var unread);
-            dtos.Add(ChatSessionMapping.ToDto(s, customerName, vendorName, counterpartyName, orderNumber, unread));
+            dtos.Add(ChatSessionMapping.ToDto(
+                s,
+                customerName,
+                vendorName,
+                counterpartyName,
+                orderNumber,
+                unread,
+                ProfilePhotoRules.ResolveUrl(customer?.ProfilePhotoUrl, fileUrlResolver)));
         }
 
         return Result.Success(dtos);
@@ -233,7 +246,9 @@ public sealed class GetAdminChatSessionListQueryValidator : AbstractValidator<Ge
     }
 }
 
-internal sealed class GetAdminChatSessionListQueryHandler(ICustomerRepository customers)
+internal sealed class GetAdminChatSessionListQueryHandler(
+    ICustomerRepository customers,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetAdminChatSessionListQuery, AdminChatSessionListResult>
 {
     public async Task<Result<AdminChatSessionListResult>> Handle(
@@ -244,7 +259,7 @@ internal sealed class GetAdminChatSessionListQueryHandler(ICustomerRepository cu
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
         var (sessions, totalCount) = await customers.SearchAdminChatSessionsPagedAsync(
             request.Search, page, pageSize, cancellationToken, request.UnreadOnly);
-        var items = await ChatSessionAdminMapping.MapManyAsync(customers, sessions, cancellationToken);
+        var items = await ChatSessionAdminMapping.MapManyAsync(customers, sessions, fileUrlResolver, cancellationToken);
 
         return Result.Success(new AdminChatSessionListResult
         {
@@ -258,7 +273,9 @@ internal sealed class GetAdminChatSessionListQueryHandler(ICustomerRepository cu
 
 public sealed record GetAdminChatSessionQuery(Guid SessionId) : IQuery<ChatSessionDto>;
 
-internal sealed class GetAdminChatSessionQueryHandler(ICustomerRepository customers)
+internal sealed class GetAdminChatSessionQueryHandler(
+    ICustomerRepository customers,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetAdminChatSessionQuery, ChatSessionDto>
 {
     public async Task<Result<ChatSessionDto>> Handle(
@@ -273,7 +290,7 @@ internal sealed class GetAdminChatSessionQueryHandler(ICustomerRepository custom
             return Result.Failure<ChatSessionDto>(new Error("chats.not_found", "Chat session not found.", ErrorCategory.NotFound));
         }
 
-        var items = await ChatSessionAdminMapping.MapManyAsync(customers, [session], cancellationToken);
+        var items = await ChatSessionAdminMapping.MapManyAsync(customers, [session], fileUrlResolver, cancellationToken);
         return Result.Success(items[0]);
     }
 }
@@ -283,6 +300,7 @@ file static class ChatSessionAdminMapping
     public static async Task<List<ChatSessionDto>> MapManyAsync(
         ICustomerRepository customers,
         IReadOnlyList<ChatSession> sessions,
+        IVendorFileUrlResolver fileUrlResolver,
         CancellationToken cancellationToken)
     {
         var unreadBySession = await customers.GetUnreadChatCountsBySessionAsync(
@@ -309,7 +327,14 @@ file static class ChatSessionAdminMapping
                 customers, s, cancellationToken, orderStatus);
 
             unreadBySession.TryGetValue(s.Id, out var unread);
-            dtos.Add(ChatSessionMapping.ToDto(s, customerName, vendorName, counterpartyName, orderNumber, unread));
+            dtos.Add(ChatSessionMapping.ToDto(
+                s,
+                customerName,
+                vendorName,
+                counterpartyName,
+                orderNumber,
+                unread,
+                ProfilePhotoRules.ResolveUrl(customer?.ProfilePhotoUrl, fileUrlResolver)));
         }
 
         return dtos;

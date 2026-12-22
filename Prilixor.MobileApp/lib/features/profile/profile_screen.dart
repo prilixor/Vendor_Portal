@@ -7,6 +7,7 @@ import '../../core/utils/indian_mobile_phone.dart';
 import '../../shared/utils/require_auth.dart';
 import '../../shared/widgets/brand_page_loader.dart';
 import '../../shared/widgets/guest_sign_in_prompt.dart';
+import '../../shared/widgets/profile_photo_avatar.dart';
 import '../auth/login_screen.dart';
 import 'addresses_screen.dart';
 import '../chat/chat_sessions_screen.dart';
@@ -127,20 +128,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       children: [
-                        Container(
-                          width: 100,
-                          height: 100,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF6C63FF).withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF6C63FF), width: 2),
-                          ),
-                          child: Center(
-                            child: Text(
-                              profileProvider.profile!.name.isNotEmpty ? profileProvider.profile!.name[0].toUpperCase() : '?',
-                              style: const TextStyle(color: Color(0xFF6C63FF), fontSize: 40, fontWeight: FontWeight.bold),
-                            ),
-                          ),
+                        ProfilePhotoAvatar(
+                          photoUrl: profileProvider.profile!.profilePhotoUrl,
+                          fallbackText: profileProvider.profile!.name,
+                          onTap: _openEditProfile,
                         ),
                       const SizedBox(height: 16),
                       Text(

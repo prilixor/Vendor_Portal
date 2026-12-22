@@ -26,7 +26,8 @@ public sealed record VendorProfileDto(
     decimal? Latitude,
     decimal? Longitude,
     bool OnboardingCompleted,
-    bool IsPhoneVerified = false);
+    bool IsPhoneVerified = false,
+    string? ProfilePhotoUrl = null);
 
 public sealed record VendorDocumentDto(
     string Id,

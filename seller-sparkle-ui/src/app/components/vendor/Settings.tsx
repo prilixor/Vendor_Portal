@@ -27,9 +27,10 @@ import { IndianMobileInput } from "@/app/components/shared/IndianMobileInput";
 import { PhoneOtpDialog } from "@/app/components/shared/PhoneOtpDialog";
 import { LegalPolicyLinks } from "@/app/components/legal/LegalPolicyLinks";
 import { fetchPhoneOtpEnabled } from "@/app/helpers/phoneOtpSetting";
+import { ProfilePhotoEditor } from "@/app/components/shared/ProfilePhotoEditor";
 
 const Settings = () => {
-  const { user } = useAuth();
+  const { user, setSessionUser } = useAuth();
   const [profile, setProfile] = useState<VendorProfileApiDto | null>(null);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -231,6 +232,31 @@ const Settings = () => {
           <p className="text-xs text-muted-foreground mb-4">
             Fields marked <span className="text-destructive">*</span> are required.
           </p>
+          <ProfilePhotoEditor
+            photoUrl={profile?.profilePhotoUrl || user?.avatarUrl}
+            initials={(fullName || user?.name || "V")
+              .split(" ")
+              .map((part) => part[0])
+              .filter(Boolean)
+              .slice(0, 2)
+              .join("")
+              .toUpperCase() || "V"}
+            disabled={!user}
+            onUpload={async (file) => {
+              if (!user) return;
+              const updated = await vendorOnboardingApi.uploadVendorProfilePhoto(user.id, file);
+              setProfile(updated);
+              setSessionUser({ ...user, avatarUrl: updated.profilePhotoUrl ?? undefined });
+              toast.success("Profile photo updated.");
+            }}
+            onRemove={async () => {
+              if (!user) return;
+              const updated = await vendorOnboardingApi.deleteVendorProfilePhoto(user.id);
+              setProfile(updated);
+              setSessionUser({ ...user, avatarUrl: undefined });
+              toast.success("Profile photo removed.");
+            }}
+          />
           <FormGrid cols={2}>
             <div className="space-y-1.5">
               <Label required>Full name</Label>

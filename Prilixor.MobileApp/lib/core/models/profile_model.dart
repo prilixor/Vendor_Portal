@@ -6,6 +6,7 @@ class ProfileModel {
   final String joinDate;
   final bool isPhoneVerified;
   final bool isEmailVerified;
+  final String? profilePhotoUrl;
 
   ProfileModel({
     required this.id,
@@ -15,6 +16,7 @@ class ProfileModel {
     required this.joinDate,
     this.isPhoneVerified = false,
     this.isEmailVerified = false,
+    this.profilePhotoUrl,
   });
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
@@ -27,6 +29,7 @@ class ProfileModel {
       joinDate: (json['createdAt'] ?? json['joinDate'] ?? '').toString(),
       isPhoneVerified: json['isPhoneVerified'] == true || json['phoneVerified'] == true,
       isEmailVerified: json['isEmailVerified'] == true || json['emailVerified'] == true,
+      profilePhotoUrl: (json['profilePhotoUrl'] ?? json['avatarUrl'])?.toString(),
     );
   }
 }

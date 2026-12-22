@@ -17,6 +17,7 @@ internal static class VendorStoragePaths
         VendorFileFolderType.OrderImages => "order-images",
         VendorFileFolderType.WebsiteHero => "website-hero",
         VendorFileFolderType.Prescriptions => "prescriptions",
+        VendorFileFolderType.ProfilePhotos => "profile-photos",
         _ => "documents"
     };
 

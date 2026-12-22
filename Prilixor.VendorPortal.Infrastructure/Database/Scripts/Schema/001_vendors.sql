@@ -10,6 +10,7 @@ create table if not exists public.vendors (
     account_status varchar(30) not null default 'pending',
     registration_stage varchar(40) not null default 'email_registered',
     last_login_at timestamptz null,
+    profile_photo_url text null,
 
     -- Audit columns
     created_at timestamptz not null default now(),

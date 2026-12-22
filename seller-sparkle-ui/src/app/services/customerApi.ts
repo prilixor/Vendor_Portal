@@ -165,6 +165,7 @@ export interface CustomerProfileApi {
   phone?: string | null;
   isPhoneVerified?: boolean;
   isEmailVerified?: boolean;
+  profilePhotoUrl?: string | null;
 }
 
 export interface CustomerAddressApi {
@@ -552,6 +553,16 @@ export const customerApi = {
       phone: phone?.trim() || undefined,
       email: email?.trim() || undefined,
     });
+  },
+
+  uploadProfilePhoto(file: File): Promise<CustomerProfileApi> {
+    const data = new FormData();
+    data.append("file", file);
+    return apiClient.postForm<CustomerProfileApi>("/customers/me/profile/photo", data);
+  },
+
+  deleteProfilePhoto(): Promise<CustomerProfileApi> {
+    return apiClient.delete<CustomerProfileApi>("/customers/me/profile/photo");
   },
 
   getAddresses(): Promise<CustomerAddressApi[]> {

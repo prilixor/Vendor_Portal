@@ -31,6 +31,7 @@ import {
 import { cn } from "@/app/helpers/utils";
 import { LegalPolicyLinks } from "@/app/components/legal/LegalPolicyLinks";
 import { fetchPhoneOtpEnabled } from "@/app/helpers/phoneOtpSetting";
+import { ProfilePhotoEditor } from "@/app/components/shared/ProfilePhotoEditor";
 
 const CustomerSettings = () => {
   const { user, setSessionUser } = useAuth();
@@ -303,6 +304,28 @@ const CustomerSettings = () => {
                   <p className="mb-4 text-xs text-muted-foreground">
                     Fields marked <span className="text-destructive">*</span> are required.
                   </p>
+                  <ProfilePhotoEditor
+                    photoUrl={data.profilePhotoUrl}
+                    initials={(fullName || data.fullName || "U")
+                      .split(" ")
+                      .map((part) => part[0])
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .join("")
+                      .toUpperCase() || "U"}
+                    onUpload={async (file) => {
+                      const updated = await customerApi.uploadProfilePhoto(file);
+                      queryClient.setQueryData(["customer-profile"], updated);
+                      if (user) setSessionUser({ ...user, avatarUrl: updated.profilePhotoUrl ?? undefined });
+                      toast.success("Profile photo updated.");
+                    }}
+                    onRemove={async () => {
+                      const updated = await customerApi.deleteProfilePhoto();
+                      queryClient.setQueryData(["customer-profile"], updated);
+                      if (user) setSessionUser({ ...user, avatarUrl: undefined });
+                      toast.success("Profile photo removed.");
+                    }}
+                  />
                   <FormGrid cols={2}>
                     <div className="space-y-1.5">
                       <Label htmlFor="customer-settings-name" required>Full name</Label>

@@ -9,6 +9,8 @@ public class Customer : AuditableEntity<Guid>, ISoftDelete
     public string PasswordHash { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string? Phone { get; set; }
+    /// <summary>Optional S3/local stored reference for the account profile photo.</summary>
+    public string? ProfilePhotoUrl { get; set; }
     public DateTimeOffset? PhoneVerifiedAt { get; set; }
     public bool IsEmailVerified { get; set; }
     public string? EmailVerificationToken { get; set; }

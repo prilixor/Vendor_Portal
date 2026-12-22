@@ -221,11 +221,27 @@ public sealed record CustomerProfileDto(
     string FullName,
     string? Phone,
     bool IsPhoneVerified = false,
-    bool IsEmailVerified = false);
+    bool IsEmailVerified = false,
+    string? ProfilePhotoUrl = null);
+
+internal static class CustomerProfileMapping
+{
+    public static CustomerProfileDto ToDto(Customer c, IVendorFileUrlResolver fileUrlResolver) =>
+        new(
+            c.Id,
+            c.Email,
+            c.FullName,
+            c.Phone,
+            c.PhoneVerifiedAt.HasValue,
+            c.IsEmailVerified,
+            ProfilePhotoRules.ResolveUrl(c.ProfilePhotoUrl, fileUrlResolver));
+}
 
 public sealed record GetCustomerProfileQuery(Guid CustomerId) : IQuery<CustomerProfileDto>;
 
-internal sealed class GetCustomerProfileQueryHandler(ICustomerRepository customers)
+internal sealed class GetCustomerProfileQueryHandler(
+    ICustomerRepository customers,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetCustomerProfileQuery, CustomerProfileDto>
 {
     public async Task<Result<CustomerProfileDto>> Handle(GetCustomerProfileQuery request, CancellationToken cancellationToken)
@@ -234,8 +250,7 @@ internal sealed class GetCustomerProfileQueryHandler(ICustomerRepository custome
         if (c is null || c.IsDeleted)
             return Result.Failure<CustomerProfileDto>(new Error("customers.not_found", "Customer not found.", ErrorCategory.NotFound));
 
-        return Result.Success(new CustomerProfileDto(
-            c.Id, c.Email, c.FullName, c.Phone, c.PhoneVerifiedAt.HasValue, c.IsEmailVerified));
+        return Result.Success(CustomerProfileMapping.ToDto(c, fileUrlResolver));
     }
 }
 
@@ -263,6 +278,7 @@ internal sealed class UpdateCustomerProfileCommandHandler(
     ICustomerRepository customers,
     IEmailService emailService,
     IConfiguration configuration,
+    IVendorFileUrlResolver fileUrlResolver,
     ILogger<UpdateCustomerProfileCommandHandler> logger)
     : ICommandHandler<UpdateCustomerProfileCommand, CustomerProfileDto>
 {
@@ -374,8 +390,7 @@ internal sealed class UpdateCustomerProfileCommandHandler(
             }
         }
 
-        return Result.Success(new CustomerProfileDto(
-            c.Id, c.Email, c.FullName, c.Phone, c.PhoneVerifiedAt.HasValue, c.IsEmailVerified));
+        return Result.Success(CustomerProfileMapping.ToDto(c, fileUrlResolver));
     }
 }
 

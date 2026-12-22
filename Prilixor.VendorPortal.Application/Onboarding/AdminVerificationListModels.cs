@@ -14,7 +14,8 @@ public sealed record AdminVerificationListRow(
     string AccountStatus,
     string RegistrationStage,
     bool IsEmailVerified,
-    string? BusinessName);
+    string? BusinessName,
+    string? ProfilePhotoUrl = null);
 
 public sealed class AdminVerificationListResult
 {

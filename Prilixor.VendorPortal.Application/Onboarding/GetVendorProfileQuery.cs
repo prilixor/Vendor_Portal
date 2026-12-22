@@ -1,4 +1,5 @@
 using Prilixor.VendorPortal.Application.Abstractions;
+using Prilixor.VendorPortal.Application.Common;
 using Prilixor.Shared.Abstractions.CQRS;
 using Prilixor.Shared.Models;
 
@@ -6,7 +7,9 @@ namespace Prilixor.VendorPortal.Application.Onboarding;
 
 public sealed record GetVendorProfileQuery(string VendorId) : IQuery<VendorProfileDto>;
 
-internal sealed class GetVendorProfileQueryHandler(IVendorOnboardingRepository repository)
+internal sealed class GetVendorProfileQueryHandler(
+    IVendorOnboardingRepository repository,
+    IVendorFileUrlResolver fileUrlResolver)
     : IQueryHandler<GetVendorProfileQuery, VendorProfileDto>
 {
     public async Task<Result<VendorProfileDto>> Handle(GetVendorProfileQuery request, CancellationToken cancellationToken)
@@ -42,7 +45,8 @@ internal sealed class GetVendorProfileQueryHandler(IVendorOnboardingRepository r
                 null,
                 null,
                 false,
-                vendor.PhoneVerifiedAt.HasValue));
+                vendor.PhoneVerifiedAt.HasValue,
+                ProfilePhotoRules.ResolveUrl(vendor.ProfilePhotoUrl, fileUrlResolver)));
         }
 
         return Result.Success(new VendorProfileDto(
@@ -60,6 +64,7 @@ internal sealed class GetVendorProfileQueryHandler(IVendorOnboardingRepository r
             profile.Latitude,
             profile.Longitude,
             profile.OnboardingCompleted,
-            vendor.PhoneVerifiedAt.HasValue));
+            vendor.PhoneVerifiedAt.HasValue,
+            ProfilePhotoRules.ResolveUrl(vendor.ProfilePhotoUrl, fileUrlResolver)));
     }
 }
