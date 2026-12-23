@@ -32,6 +32,12 @@ public interface ISequentialDispatchService
     Task CascadeExpiredOffersAsync(CancellationToken cancellationToken);
 
     Task PersistAsync(CancellationToken cancellationToken);
+
+    /// <summary>Eligible vendors for an order, nearest first. Does not create offers.</summary>
+    Task<List<RankedDispatchCandidate>> ListEligibleVendorsAsync(
+        CustomerRentalOrder order,
+        Guid productId,
+        CancellationToken cancellationToken);
 }
 
 internal sealed class SequentialDispatchService(
@@ -341,7 +347,8 @@ internal sealed class SequentialDispatchService(
         Guid productId,
         IReadOnlySet<Guid> excludeVendorIds,
         IReadOnlySet<Guid> preferredVendorIds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? take = null)
     {
         CustomerAddress? address = null;
         var requiresAddress = CustomerOrderPricingRules.RequiresAddress(order.DeliveryOption);
@@ -394,19 +401,35 @@ internal sealed class SequentialDispatchService(
         }
 
         var pinFirstVendorId = (Guid?)null;
-        if (order.PlacedByAdminId.HasValue)
+        if (order.PreferredVendorId is Guid preferredVendorId
+            && preferredVendorId != Guid.Empty
+            && !excludeVendorIds.Contains(preferredVendorId))
         {
-            var chosen = await customers.GetListingForCustomerAsync(order.VendorProductListingId, cancellationToken);
-            if (chosen is not null && chosen.VendorId != Guid.Empty && !excludeVendorIds.Contains(chosen.VendorId))
-                pinFirstVendorId = chosen.VendorId;
+            pinFirstVendorId = preferredVendorId;
         }
 
         return SequentialDispatchRules.SelectUniqueVendors(
             eligible,
             excludeVendorIds,
             preferredVendorIds,
-            SequentialDispatchRules.MaxVendors(options),
-            pinFirstVendorId);
+            take ?? SequentialDispatchRules.MaxVendors(options),
+            pinFirstVendorId,
+            clampToDispatchMax: take is null);
+    }
+
+    public async Task<List<RankedDispatchCandidate>> ListEligibleVendorsAsync(
+        CustomerRentalOrder order,
+        Guid productId,
+        CancellationToken cancellationToken)
+    {
+        var preferred = await GetPreferredSiblingVendorIdsAsync(order, cancellationToken);
+        return await RankEligibleAsync(
+            order,
+            productId,
+            new HashSet<Guid>(),
+            preferred,
+            cancellationToken,
+            take: 100);
     }
 
     private async Task<bool> IsOfferStillEligibleAsync(

@@ -116,6 +116,40 @@ public sealed class GetAdminOrderableListingsEndpoint(IMediator mediator)
     }
 }
 
+public sealed class GetAdminListingEligibleVendorsRequest
+{
+    public Guid ListingId { get; set; }
+    public Guid CustomerId { get; set; }
+    public Guid? CustomerAddressId { get; set; }
+    public int Quantity { get; set; } = 1;
+    public Guid? ProductVariantId { get; set; }
+    public string DeliveryOption { get; set; } = "standard";
+}
+
+public sealed class GetAdminListingEligibleVendorsEndpoint(IMediator mediator)
+    : Endpoint<GetAdminListingEligibleVendorsRequest, Results<Ok<List<AdminEligibleVendorDto>>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Get("listings/{listingId}/eligible-vendors");
+        Group<AdminApiGroup>();
+        Policies($"Perm:{AdminPermissions.CustomersPlaceOrder}");
+    }
+
+    public override async Task<Results<Ok<List<AdminEligibleVendorDto>>, ProblemHttpResult>> ExecuteAsync(
+        GetAdminListingEligibleVendorsRequest req, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetAdminListingEligibleVendorsQuery(
+            req.ListingId,
+            req.CustomerId,
+            req.CustomerAddressId,
+            req.Quantity,
+            req.ProductVariantId,
+            req.DeliveryOption), ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
 public sealed class AdminPlaceCustomerOrdersRequest
 {
     public string? CustomerAddressId { get; set; }
@@ -138,6 +172,7 @@ public sealed class CartLineApiRequest
     public string? ReferenceNumber { get; set; }
     public Guid? RentalPricingPlanId { get; set; }
     public DateOnly? RentalStartDate { get; set; }
+    public Guid? PreferredVendorId { get; set; }
 }
 
 public sealed class AdminPlaceCustomerOrdersEndpoint(IMediator mediator)
@@ -172,7 +207,7 @@ public sealed class AdminPlaceCustomerOrdersEndpoint(IMediator mediator)
         var lines = req.Lines.Select(l => new CartLineRequest(
             l.ListingId, l.Quantity, l.RentalDays, l.RentalPeriodUnit, l.OrderType,
             l.ProductVariantId, l.DoctorId, l.HospitalId, l.ContactNumber, l.ReferenceNumber,
-            l.RentalPricingPlanId, l.RentalStartDate)).ToList();
+            l.RentalPricingPlanId, l.RentalStartDate, PreferredVendorId: l.PreferredVendorId)).ToList();
 
         var result = await mediator.Send(new CreateCustomerCheckoutCommand(
             customerId,

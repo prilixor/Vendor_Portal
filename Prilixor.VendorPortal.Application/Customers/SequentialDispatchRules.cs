@@ -55,9 +55,12 @@ public static class SequentialDispatchRules
         IReadOnlySet<Guid> excludeVendorIds,
         IReadOnlySet<Guid> preferredVendorIds,
         int take,
-        Guid? pinFirstVendorId = null)
+        Guid? pinFirstVendorId = null,
+        bool clampToDispatchMax = true)
     {
-        take = Math.Clamp(take, 1, AbsoluteMaxVendors);
+        take = clampToDispatchMax
+            ? Math.Clamp(take, 1, AbsoluteMaxVendors)
+            : Math.Max(1, take);
         var unique = ranked
             .Where(x => x.VendorId != Guid.Empty && !excludeVendorIds.Contains(x.VendorId))
             .GroupBy(x => x.VendorId)

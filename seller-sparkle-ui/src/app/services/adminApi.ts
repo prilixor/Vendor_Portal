@@ -1142,6 +1142,15 @@ export interface AdminForceCancelRefundOrderRequest {
 export interface AdminRestartOrderDispatchRequest {
   adminUserId: string;
   orderId: string;
+  vendorId?: string | null;
+}
+
+export interface AdminEligibleVendorDto {
+  vendorId: string;
+  listingId: string;
+  vendorName: string;
+  availableQuantity: number;
+  distanceKm: number;
 }
 
 export const adminApi = {
@@ -1756,6 +1765,29 @@ export const adminApi = {
     return apiClient.post<AdminOrderDto>(`/admin/orders/${data.orderId}/restart-dispatch`, data);
   },
 
+  async getOrderEligibleVendors(orderId: string): Promise<AdminEligibleVendorDto[]> {
+    return apiClient.get<AdminEligibleVendorDto[]>(`/admin/orders/${orderId}/eligible-vendors`);
+  },
+
+  async getListingEligibleVendors(params: {
+    listingId: string;
+    customerId: string;
+    customerAddressId?: string;
+    quantity: number;
+    productVariantId?: string;
+    deliveryOption: string;
+  }): Promise<AdminEligibleVendorDto[]> {
+    const query = new URLSearchParams();
+    query.set("customerId", params.customerId);
+    if (params.customerAddressId) query.set("customerAddressId", params.customerAddressId);
+    query.set("quantity", String(params.quantity));
+    if (params.productVariantId) query.set("productVariantId", params.productVariantId);
+    query.set("deliveryOption", params.deliveryOption);
+    return apiClient.get<AdminEligibleVendorDto[]>(
+      `/admin/listings/${params.listingId}/eligible-vendors?${query.toString()}`,
+    );
+  },
+
   async getAdminOrderContinuations(orderId: string): Promise<import('./vendorOnboardingApi').OrderContinuationsDto> {
     return apiClient.get<import('./vendorOnboardingApi').OrderContinuationsDto>(`/admin/orders/${orderId}/continuations`);
   },
@@ -1865,6 +1897,7 @@ export const adminApi = {
       hospitalId?: string;
       contactNumber?: string;
       referenceNumber?: string;
+      preferredVendorId?: string;
     }[];
   }): Promise<{
     checkoutSessionId: string;

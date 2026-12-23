@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,6 +11,7 @@ import '../../core/utils/chat_day_label.dart';
 import '../../core/utils/media_url.dart';
 import '../../core/utils/stable_media_url.dart';
 import '../../core/utils/multipart_file_util.dart';
+import '../../core/utils/vendor_photo_picker.dart';
 import '../../core/utils/support_chat_routing.dart';
 import '../../core/theme.dart';
 import '../../shared/widgets/brand_page_loader.dart';
@@ -160,9 +160,9 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         Provider.of<VendorSupportProvider>(context, listen: false);
     if (provider.sending || provider.isTicketClosed) return;
 
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: [
+    final file = await pickVendorDocument(
+      context,
+      allowedExtensions: const [
         'jpg',
         'jpeg',
         'png',
@@ -175,11 +175,13 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         'xlsx',
         'txt',
       ],
+      title: 'Add attachment',
+      subtitle: 'Take a photo, choose from your gallery, or pick a file.',
+      fileTitle: 'Choose a file',
+      fileSubtitle: 'Images, PDF, DOC, XLS, or TXT',
       withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
-
-    final file = result.files.first;
+    if (file == null) return;
     if (platformFileNeedsBytes(file)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

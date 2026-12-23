@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Building, Package, User } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/app/components/ui/dialog";
 import { ZoomableImageStage } from "@/app/components/shared/ZoomableImageStage";
-import { adminApi, type AdminOrderDto } from "@/app/services/adminApi";
+import { adminApi, type AdminEligibleVendorDto, type AdminOrderDto } from "@/app/services/adminApi";
 import { useAuth } from "@/app/guards/AuthContext";
 import { formatGstRateLabel } from "@/app/helpers/gstLabel";
 import { formatOrderStatusLabel, formatOrderStatusTitle, orderShowsVendorPayout, orderStatusBadgeSizeClass } from "@/app/helpers/orderStatus";
@@ -608,18 +608,36 @@ const AdminOrderDetail = () => {
     onError: (error) => toast.error(getUserFriendlyMessage(error) || "Failed to update status"),
   });
 
+  const [reassignVendorId, setReassignVendorId] = useState("auto");
+  const [eligibleVendors, setEligibleVendors] = useState<AdminEligibleVendorDto[]>([]);
+  const [loadingEligibleVendors, setLoadingEligibleVendors] = useState(false);
+
   const restartDispatchMutation = useMutation({
     mutationFn: () =>
       adminApi.restartOrderDispatch({
         adminUserId: user?.id || "",
         orderId: selectedOrder?.orderId || "",
+        vendorId: reassignVendorId === "auto" ? null : reassignVendorId,
       }),
     onSuccess: () => {
-      toast.success("Dispatch restarted.");
+      toast.success(reassignVendorId === "auto" ? "Dispatch restarted." : "Order offered to the chosen vendor.");
       invalidate();
     },
     onError: (error) => toast.error(getUserFriendlyMessage(error) || "Failed to restart dispatch"),
   });
+
+  const loadEligibleVendors = async () => {
+    if (!selectedOrder?.orderId) return;
+    setLoadingEligibleVendors(true);
+    try {
+      setEligibleVendors(await adminApi.getOrderEligibleVendors(selectedOrder.orderId));
+    } catch (error) {
+      setEligibleVendors([]);
+      toast.error(getUserFriendlyMessage(error) || "Could not load eligible vendors");
+    } finally {
+      setLoadingEligibleVendors(false);
+    }
+  };
 
   const loadContinuations = async () => {
     if (!selectedOrder) return;
@@ -935,7 +953,12 @@ const AdminOrderDetail = () => {
             <CardContent className="space-y-4">
               {selectedOrder.status === "dispatch_failed" && !refundAlreadySent && (
                 <TooltipProvider>
-                  <AlertDialog>
+                  <AlertDialog onOpenChange={(open) => {
+                    if (open) {
+                      setReassignVendorId("auto");
+                      void loadEligibleVendors();
+                    }
+                  }}>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <AlertDialogTrigger asChild>
@@ -952,9 +975,29 @@ const AdminOrderDetail = () => {
                       <AlertDialogHeader>
                         <AlertDialogTitle>Reassign Order?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          The system will send a new offer to the nearest eligible vendor, then the next if they do not accept.
+                          Leave Auto to offer the nearest eligible vendor. Or pick a vendor to offer that vendor first. The vendor still accepts or rejects.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
+                      <div className="space-y-1.5">
+                        <p className="text-sm font-medium">Assign vendor</p>
+                        <Select value={reassignVendorId} onValueChange={setReassignVendorId}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Auto — nearest eligible vendor" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="auto">Auto — nearest eligible vendor</SelectItem>
+                            {eligibleVendors.map((vendor) => (
+                              <SelectItem key={vendor.vendorId} value={vendor.vendorId}>
+                                {vendor.vendorName} · stock {vendor.availableQuantity}
+                                {vendor.distanceKm > 0 ? ` · ${vendor.distanceKm.toFixed(1)} km` : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {loadingEligibleVendors ? (
+                          <p className="text-xs text-muted-foreground">Loading eligible vendors…</p>
+                        ) : null}
+                      </div>
                       <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={() => restartDispatchMutation.mutate()}>Reassign</AlertDialogAction>

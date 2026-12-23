@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Camera, Trash2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/app/components/ui/avatar";
 import { Button } from "@/app/components/ui/button";
+import { TakePhotoButton } from "@/app/components/shared/TakePhotoButton";
 import { toast } from "sonner";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -65,12 +66,12 @@ export function ProfilePhotoEditor({
   };
 
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center">
       <button
         type="button"
         onClick={pickFile}
         disabled={disabled || busy}
-        className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border/70 bg-muted"
+        className="relative mx-auto h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border/70 bg-muted sm:mx-0"
         aria-label={hasPhoto ? "Change profile photo" : "Upload profile photo"}
       >
         <Avatar key={hasPhoto ? photoUrl : "no-photo"} className="h-20 w-20">
@@ -80,17 +81,39 @@ export function ProfilePhotoEditor({
           </AvatarFallback>
         </Avatar>
       </button>
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Profile photo</p>
-        <p className="text-xs text-muted-foreground">Optional. JPEG, PNG, or WebP up to 5 MB.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={pickFile} disabled={disabled || busy}>
-            <Camera className="mr-2 h-4 w-4" />
+      <div className="min-w-0 w-full space-y-2 sm:w-auto">
+        <div className="text-center sm:text-left">
+          <p className="text-sm font-medium">Profile photo</p>
+          <p className="text-xs text-muted-foreground">Optional. JPEG, PNG, or WebP up to 5 MB.</p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full sm:w-auto"
+            onClick={pickFile}
+            disabled={disabled || busy}
+          >
+            <Camera className="h-4 w-4" />
             {busy ? "Saving…" : hasPhoto ? "Change photo" : "Upload photo"}
           </Button>
+          <TakePhotoButton
+            capture="user"
+            className="w-full sm:w-auto"
+            disabled={disabled || busy}
+            onFile={(file) => void handleFile(file)}
+          />
           {hasPhoto ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => void handleRemove()} disabled={disabled || busy}>
-              <Trash2 className="mr-2 h-4 w-4" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full text-destructive hover:text-destructive sm:w-auto"
+              onClick={() => void handleRemove()}
+              disabled={disabled || busy}
+            >
+              <Trash2 className="h-4 w-4" />
               Remove photo
             </Button>
           ) : null}

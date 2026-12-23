@@ -7,6 +7,7 @@ import type { OrderCancelInfoApi } from "@/app/helpers/orderCancellation";
 import { formatOrderStatusLabel, formatOrderStatusTitle, formatOrderTypeLabel, orderShowsVendorPayout, orderStatusBadgeSizeClass } from "@/app/helpers/orderStatus";
 import { cn, orderPhotoTileUrl, originalUrlFromThumb, photoAtSlot, resolveItemImageUrl, retryOriginalOnImageError } from "@/app/helpers/utils";
 import { Card, CardContent, CardHeader } from "@/app/components/ui/card";
+import { TakePhotoButton } from "@/app/components/shared/TakePhotoButton";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import { PageLoaderSlot } from "@/app/components/shared/PageLoader";
@@ -1292,7 +1293,7 @@ const VendorOrderDetail = () => {
     });
   };
 
-  const addReturnPhotos = (list: FileList | null) => {
+  const addReturnPhotos = (list: FileList | File[] | null) => {
     if (!list || list.length === 0) return;
     const next = [...returnPhotos];
     for (const file of Array.from(list)) {
@@ -1985,6 +1986,19 @@ const VendorOrderDetail = () => {
                             return <VendorOptionEmptySlot key={`${option.id}-empty-${slot}`} />;
                           })}
                         </div>
+                        {canUploadOrderImages ? (
+                          <TakePhotoButton
+                            disabled={uploadingOrderImage}
+                            onFile={(file) => {
+                              orderImageUploadTargetRef.current = { optionId: option.id, slotIndex: 0 };
+                              setUploadOptionId(option.id);
+                              setUploadSlotIndex(0);
+                              const transfer = new DataTransfer();
+                              transfer.items.add(file);
+                              void handleOrderImagePick(transfer.files);
+                            }}
+                          />
+                        ) : null}
                         <OptionNoteField
                           optionLabel={option.label}
                           initial={option.description ?? ""}
@@ -2142,6 +2156,11 @@ const VendorOrderDetail = () => {
                           </button>
                         ) : null}
                       </div>
+                      {returnPhotoPreviews.length < 3 ? (
+                        <TakePhotoButton
+                          onFile={(file) => addReturnPhotos([file])}
+                        />
+                      ) : null}
                     </div>
                   </div>
                 ) : (

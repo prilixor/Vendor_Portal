@@ -8,6 +8,8 @@ import '../theme.dart';
 
 enum VendorPhotoPickSource { camera, gallery }
 
+enum VendorDocumentPickSource { camera, gallery, file }
+
 /// Camera + gallery chooser (mobile). Web falls back to gallery/files only.
 Future<VendorPhotoPickSource?> showVendorPhotoSourceSheet(BuildContext context) async {
   if (kIsWeb) {
@@ -281,4 +283,167 @@ String _resolvedXFileName(XFile file) {
     return file.path.split('/').last;
   }
   return 'photo_${DateTime.now().millisecondsSinceEpoch}.jpg';
+}
+
+/// Camera, gallery, and file chooser for documents or support attachments.
+Future<VendorDocumentPickSource?> showVendorDocumentSourceSheet(
+  BuildContext context, {
+  required String title,
+  required String subtitle,
+  required String fileTitle,
+  required String fileSubtitle,
+}) async {
+  if (kIsWeb) {
+    return VendorDocumentPickSource.file;
+  }
+
+  final colors = context.appColors;
+  return showModalBottomSheet<VendorDocumentPickSource>(
+    context: context,
+    backgroundColor: colors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: colors.border,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Text(
+                title,
+                style: TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: colors.textMuted,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _PhotoSourceTile(
+                icon: Icons.photo_camera_outlined,
+                title: 'Take photo',
+                subtitle: 'Open the camera, then crop the photo',
+                onTap: () => Navigator.pop(ctx, VendorDocumentPickSource.camera),
+              ),
+              const SizedBox(height: 8),
+              _PhotoSourceTile(
+                icon: Icons.photo_library_outlined,
+                title: 'Choose from gallery',
+                subtitle: 'Select an existing photo',
+                onTap: () => Navigator.pop(ctx, VendorDocumentPickSource.gallery),
+              ),
+              const SizedBox(height: 8),
+              _PhotoSourceTile(
+                icon: Icons.attach_file_rounded,
+                title: fileTitle,
+                subtitle: fileSubtitle,
+                onTap: () => Navigator.pop(ctx, VendorDocumentPickSource.file),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Returns a document or attachment ready for upload.
+///
+/// A camera photo opens the crop screen before it is returned. Cancelling
+/// the crop drops the photo. Gallery and file picks are returned as chosen.
+Future<PlatformFile?> pickVendorDocumentFile({
+  required VendorDocumentPickSource source,
+  required List<String> allowedExtensions,
+  bool withData = true,
+  bool withReadStream = false,
+}) async {
+  if (source == VendorDocumentPickSource.camera) {
+    if (kIsWeb) return null;
+    final picker = ImagePicker();
+    final photo = await picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 85,
+      maxWidth: 2048,
+      preferredCameraDevice: CameraDevice.rear,
+    );
+    if (photo == null) return null;
+    final cropped = await _cropTakenPhoto(photo.path);
+    if (cropped == null) return null;
+    return _platformFileFromXFile(
+      XFile(
+        cropped.path,
+        name: 'document_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        mimeType: 'image/jpeg',
+      ),
+    );
+  }
+
+  if (source == VendorDocumentPickSource.gallery && !kIsWeb) {
+    final picker = ImagePicker();
+    final photo = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 2048,
+    );
+    if (photo == null) return null;
+    return _platformFileFromXFile(photo);
+  }
+
+  final result = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: allowedExtensions,
+    withData: withData,
+    withReadStream: withReadStream,
+  );
+  if (result == null || result.files.isEmpty) return null;
+  return result.files.first;
+}
+
+/// Shows the document source sheet, then returns the chosen file.
+Future<PlatformFile?> pickVendorDocument(
+  BuildContext context, {
+  required List<String> allowedExtensions,
+  required String title,
+  required String subtitle,
+  String fileTitle = 'Choose image or PDF',
+  String fileSubtitle = 'Pick a file from this phone',
+  bool withData = true,
+  bool withReadStream = false,
+}) async {
+  final source = await showVendorDocumentSourceSheet(
+    context,
+    title: title,
+    subtitle: subtitle,
+    fileTitle: fileTitle,
+    fileSubtitle: fileSubtitle,
+  );
+  if (source == null) return null;
+  return pickVendorDocumentFile(
+    source: source,
+    allowedExtensions: allowedExtensions,
+    withData: withData,
+    withReadStream: withReadStream,
+  );
 }

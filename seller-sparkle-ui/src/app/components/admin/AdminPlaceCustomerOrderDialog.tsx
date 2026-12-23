@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   adminApi,
   AdminCustomerDetailDto,
+  AdminEligibleVendorDto,
   AdminOrderableListingDto,
 } from "@/app/services/adminApi";
 import { customerApi, CustomerListingDetailApi, ProductVariantDto } from "@/app/services/customerApi";
@@ -69,6 +70,7 @@ interface AdminCartLine {
   monthlyRent: number;
   buyPrice?: number;
   isBuyEnabled?: boolean;
+  preferredVendorId?: string;
 }
 
 function cartKey(listingId: string, variantId?: string) {
@@ -210,11 +212,13 @@ function unitPriceLabel(line: AdminCartLine) {
 
 function CartItemTile({
   line,
+  vendors,
   onUpdate,
   onRemove,
 }: {
   line: AdminCartLine;
-  onUpdate: (key: string, patch: Partial<Pick<AdminCartLine, "quantity" | "rentalDays">>) => void;
+  vendors: AdminEligibleVendorDto[];
+  onUpdate: (key: string, patch: Partial<Pick<AdminCartLine, "quantity" | "rentalDays" | "preferredVendorId">>) => void;
   onRemove: (key: string) => void;
 }) {
   const img = resolveItemImageUrl({ primaryImageUrl: line.primaryImageUrl });
@@ -289,6 +293,30 @@ function CartItemTile({
                   Rx required
                 </Badge>
               )}
+            </div>
+
+            <div className="space-y-1.5 pt-1">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium">Assign vendor</p>
+              <Select
+                value={line.preferredVendorId || "auto"}
+                onValueChange={(value) => onUpdate(line.key, { preferredVendorId: value === "auto" ? undefined : value })}
+              >
+                <SelectTrigger className="h-9">
+                  <SelectValue placeholder="Auto — nearest eligible vendor" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Auto — nearest eligible vendor</SelectItem>
+                  {vendors.map((vendor) => (
+                    <SelectItem key={vendor.vendorId} value={vendor.vendorId}>
+                      {vendor.vendorName} · stock {vendor.availableQuantity}
+                      {vendor.distanceKm > 0 ? ` · ${vendor.distanceKm.toFixed(1)} km` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                Leave Auto to use the regular nearest-vendor flow. A chosen vendor is offered first and still accepts.
+              </p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pt-1 border-t border-border/60">
@@ -385,6 +413,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>(undefined);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const [placeErrors, setPlaceErrors] = useState<string[]>([]);
+  const [eligibleByLine, setEligibleByLine] = useState<Record<string, AdminEligibleVendorDto[]>>({});
   const [placedOrders, setPlacedOrders] = useState<{
     id: string;
     orderNumber: string;
@@ -438,6 +467,35 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
     const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(t);
   }, [search]);
+
+  useEffect(() => {
+    if (!open || step !== "cart" || !addressId || cart.length === 0) {
+      setEligibleByLine({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const next: Record<string, AdminEligibleVendorDto[]> = {};
+      await Promise.all(cart.map(async (line) => {
+        try {
+          next[line.key] = await adminApi.getListingEligibleVendors({
+            listingId: line.listingId,
+            customerId,
+            customerAddressId: addressId,
+            quantity: line.quantity,
+            productVariantId: line.productVariantId,
+            deliveryOption,
+          });
+        } catch {
+          next[line.key] = [];
+        }
+      }));
+      if (!cancelled) setEligibleByLine(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, step, addressId, deliveryOption, customerId, cart]);
 
   useEffect(() => {
     if (!open || step === "cart") return;
@@ -717,7 +775,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
     }
   };
 
-  const updateCartLine = (key: string, patch: Partial<Pick<AdminCartLine, "quantity" | "rentalDays">>) => {
+  const updateCartLine = (key: string, patch: Partial<Pick<AdminCartLine, "quantity" | "rentalDays" | "preferredVendorId">>) => {
     setCart((prev) =>
       prev.map((line) => {
         if (line.key !== key) return line;
@@ -798,6 +856,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
           orderType: line.orderType,
           ...(line.rentalPricingPlanId ? { rentalPricingPlanId: line.rentalPricingPlanId } : {}),
           productVariantId: line.productVariantId,
+          ...(line.preferredVendorId ? { preferredVendorId: line.preferredVendorId } : {}),
         })),
       });
 
@@ -1351,6 +1410,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
                               <CartItemTile
                                 key={line.key}
                                 line={line}
+                                vendors={eligibleByLine[line.key] ?? []}
                                 onUpdate={updateCartLine}
                                 onRemove={removeCartLine}
                               />
@@ -1369,6 +1429,7 @@ export function AdminPlaceCustomerOrderDialog({ open, onOpenChange, customerId, 
                               <CartItemTile
                                 key={line.key}
                                 line={line}
+                                vendors={eligibleByLine[line.key] ?? []}
                                 onUpdate={updateCartLine}
                                 onRemove={removeCartLine}
                               />

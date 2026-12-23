@@ -147,6 +147,7 @@ public sealed class CustomerPortalDbContext(DbContextOptions<CustomerPortalDbCon
             entity.Property(x => x.RentalDiscountValue).HasColumnName("rental_discount_value");
             entity.Property(x => x.RentalFinalPrice).HasColumnName("rental_final_price");
             entity.Property(x => x.PlacedByAdminId).HasColumnName("placed_by_admin_id");
+            entity.Property(x => x.PreferredVendorId).HasColumnName("preferred_vendor_id");
             entity.Property(x => x.CheckoutSessionId).HasColumnName("checkout_session_id");
             entity.Property(x => x.DiscountCodeId).HasColumnName("discount_code_id");
             entity.Property(x => x.DiscountCode).HasColumnName("discount_code").HasMaxLength(20);

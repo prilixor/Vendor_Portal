@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS public.customer_rental_orders (
     deleted_by uuid NULL,
     created_by uuid NULL,
     updated_by uuid NULL,
+    preferred_vendor_id uuid NULL,
     CONSTRAINT chk_customer_rental_orders_status
         CHECK (status IN ('pending', 'awaiting_vendor_acceptance', 'confirmed', 'in_transit', 'active', 'returned', 'cancelled', 'dispatch_failed'))
 );

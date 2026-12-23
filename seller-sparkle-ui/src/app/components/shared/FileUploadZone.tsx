@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState, type DragEvent, type RefObject } from "react";
 import type { LucideIcon } from "lucide-react";
-import { CloudUpload, FileSpreadsheet, FileText, ImageIcon, Loader2, Upload, X } from "lucide-react";
+import { Camera, CloudUpload, FileSpreadsheet, FileText, ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
+import { useCameraPhotoCrop } from "@/app/components/shared/useCameraPhotoCrop";
+import { useHandheldBrowser } from "@/app/helpers/handheldCamera";
 import { cn } from "@/app/helpers/utils";
 
 const DEFAULT_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp";
@@ -39,6 +41,7 @@ export interface FileUploadZoneProps {
   dropDescription?: string;
   browseButtonLabel?: string;
   readyLabel?: string;
+  allowCamera?: boolean;
 }
 
 export function FileUploadZone({
@@ -60,10 +63,15 @@ export function FileUploadZone({
   dropDescription,
   browseButtonLabel = "Browse files",
   readyLabel = "Ready to upload",
+  allowCamera = false,
 }: FileUploadZoneProps) {
   const localInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const resolvedRef = inputRef ?? localInputRef;
   const [isDragging, setIsDragging] = useState(false);
+  const handheld = useHandheldBrowser();
+  const { cropCameraPhoto, cropDialog } = useCameraPhotoCrop();
+  const showCamera = allowCamera && handheld;
   const isDisabled = disabled || loading;
   const PreviewIcon = pickPreviewIcon(accept);
 
@@ -92,6 +100,15 @@ export function FileUploadZone({
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files ? Array.from(event.target.files) : [];
     emitFiles(files);
+  };
+
+  const handleCameraChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || isDisabled) return;
+    void cropCameraPhoto(file).then((cropped) => {
+      if (cropped) emitFiles([cropped]);
+    });
   };
 
   const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
@@ -138,6 +155,7 @@ export function FileUploadZone({
 
   return (
     <div className={cn("space-y-2", className)}>
+      {cropDialog}
       {!hideLabel && label ? <Label>{label}</Label> : null}
 
       <Input
@@ -149,6 +167,17 @@ export function FileUploadZone({
         className="sr-only"
         onChange={handleInputChange}
       />
+      {showCamera ? (
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          disabled={isDisabled}
+          className="sr-only"
+          onChange={handleCameraChange}
+        />
+      ) : null}
 
       {showPreview && selectedFile ? (
         <div className="flex items-center gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
@@ -220,17 +249,35 @@ export function FileUploadZone({
             <>
               <p className="mt-1 max-w-sm text-xs text-muted-foreground">{description}</p>
               {hint ? <p className="mt-3 text-[11px] text-muted-foreground/90">{hint}</p> : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-4 pointer-events-none"
-                disabled={isDisabled}
-                tabIndex={-1}
-              >
-                <Upload className="mr-2 h-4 w-4" />
-                {browseButtonLabel}
-              </Button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="pointer-events-none"
+                  disabled={isDisabled}
+                  tabIndex={-1}
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  {browseButtonLabel}
+                </Button>
+                {showCamera ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isDisabled}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      cameraInputRef.current?.click();
+                    }}
+                  >
+                    <Camera className="mr-2 h-4 w-4" />
+                    Take photo
+                  </Button>
+                ) : null}
+              </div>
             </>
           )}
         </div>

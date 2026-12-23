@@ -1052,6 +1052,7 @@ public sealed class RefundAdminOrderCancellationEndpoint(IMediator mediator)
 public sealed class AdminRestartOrderDispatchRequest : AdminUserIdRequest
 {
     public Guid OrderId { get; set; }
+    public Guid? VendorId { get; set; }
 }
 
 public sealed class AdminRestartOrderDispatchEndpoint(IMediator mediator)
@@ -1066,7 +1067,30 @@ public sealed class AdminRestartOrderDispatchEndpoint(IMediator mediator)
 
     public override async Task<Results<Ok<AdminOrderDto>, ProblemHttpResult>> ExecuteAsync(AdminRestartOrderDispatchRequest req, CancellationToken ct)
     {
-        var result = await mediator.Send(new AdminRestartOrderDispatchCommand(HttpContext.ResolveAdminUserId(req.AdminUserId) ?? string.Empty, req.OrderId), ct);
+        var result = await mediator.Send(new AdminRestartOrderDispatchCommand(HttpContext.ResolveAdminUserId(req.AdminUserId) ?? string.Empty, req.OrderId, req.VendorId), ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
+public sealed class GetAdminOrderEligibleVendorsRequest
+{
+    public Guid OrderId { get; set; }
+}
+
+public sealed class GetAdminOrderEligibleVendorsEndpoint(IMediator mediator)
+    : Endpoint<GetAdminOrderEligibleVendorsRequest, Results<Ok<List<AdminEligibleVendorDto>>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Get("orders/{orderId}/eligible-vendors");
+        Group<AdminApiGroup>();
+        Policies("Perm:orders.manage");
+    }
+
+    public override async Task<Results<Ok<List<AdminEligibleVendorDto>>, ProblemHttpResult>> ExecuteAsync(
+        GetAdminOrderEligibleVendorsRequest req, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetAdminOrderEligibleVendorsQuery(req.OrderId), ct);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
     }
 }

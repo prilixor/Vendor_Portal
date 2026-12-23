@@ -10,6 +10,7 @@ interface DocumentFilePickerProps {
   label?: string;
   hint?: string;
   className?: string;
+  allowCamera?: boolean;
 }
 
 export function DocumentFilePicker({
@@ -21,6 +22,7 @@ export function DocumentFilePicker({
   label = "Upload document",
   hint = "PDF, PNG, JPG, JPEG, or WEBP",
   className,
+  allowCamera = false,
 }: DocumentFilePickerProps) {
   return (
     <FileUploadZone
@@ -33,6 +35,7 @@ export function DocumentFilePicker({
       hint={hint}
       className={className}
       showPreview
+      allowCamera={allowCamera}
     />
   );
 }

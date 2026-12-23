@@ -676,7 +676,8 @@ public sealed record CartLineRequest(
     string? ReferenceNumber = null,
     Guid? RentalPricingPlanId = null,
     DateOnly? RentalStartDate = null,
-    bool HasPrescriptionFile = false);
+    bool HasPrescriptionFile = false,
+    Guid? PreferredVendorId = null);
 
 public sealed record CustomerGstLineDto(decimal GstPercent, decimal GstAmount);
 
@@ -1696,6 +1697,7 @@ internal sealed class PlaceCustomerOrdersCommandHandler(
                 RentalDiscountValue = selectedPlan?.DiscountValue,
                 RentalFinalPrice = selectedPlan?.FinalRentalPrice,
                 PlacedByAdminId = request.PlacedByAdminId,
+                PreferredVendorId = request.PlacedByAdminId.HasValue ? effectiveLine.PreferredVendorId : null,
             };
 
             if (effectiveLine.DoctorId.HasValue)

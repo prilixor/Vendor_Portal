@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { FileText, Loader2, Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
+import { TakePhotoButton } from "@/app/components/shared/TakePhotoButton";
 import type { CustomerPrescriptionFileApi } from "@/app/services/customerApi";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp";
@@ -136,25 +137,32 @@ export function OrderPrescriptionFilesCard({
         ) : null}
 
         {showPicker && !uploadDisabled ? (
-          <label className="inline-flex">
-            <input
-              type="file"
-              accept={ACCEPT}
-              className="sr-only"
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex">
+              <input
+                type="file"
+                accept={ACCEPT}
+                className="sr-only"
+                disabled={uploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) onUpload(file);
+                }}
+              />
+              <Button type="button" variant="outline" size="sm" className="h-8" disabled={uploading} asChild>
+                <span>
+                  {uploading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1.5 h-3.5 w-3.5" />}
+                  Upload image or PDF
+                </span>
+              </Button>
+            </label>
+            <TakePhotoButton
+              className="h-8"
               disabled={uploading}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) onUpload(file);
-              }}
+              onFile={(file) => onUpload(file)}
             />
-            <Button type="button" variant="outline" size="sm" className="h-8" disabled={uploading} asChild>
-              <span>
-                {uploading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1.5 h-3.5 w-3.5" />}
-                Upload image or PDF
-              </span>
-            </Button>
-          </label>
+          </div>
         ) : null}
       </CardContent>
     </Card>

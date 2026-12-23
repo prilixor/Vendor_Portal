@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -17,6 +16,7 @@ import '../../core/models/order_model.dart';
 import '../../core/models/order_action_model.dart';
 import '../../core/models/medical_model.dart';
 import '../../core/models/order_image_request_model.dart';
+import '../../core/utils/customer_photo_picker.dart';
 import '../../core/utils/platform_file_payload.dart';
 import '../../core/utils/gst_label.dart';
 import '../../core/utils/rental_period.dart';
@@ -1894,13 +1894,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> with WidgetsBindi
       );
       return;
     }
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
+    final file = await pickCustomerPrescription(context);
+    if (file == null || !mounted) return;
     if (file.size > 5 * 1024 * 1024) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

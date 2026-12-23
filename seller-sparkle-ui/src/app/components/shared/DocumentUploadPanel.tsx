@@ -83,6 +83,7 @@ export function DocumentUploadPanel({
           onFileSelect={onFileSelect}
           disabled={busy}
           label={`Upload file for ${documentType}`}
+          allowCamera
         />
       )}
 

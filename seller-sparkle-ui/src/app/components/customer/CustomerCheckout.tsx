@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { Loader2, Plus, FileText, MapPin, Lock } from "lucide-react";
 import { cn, resolveItemImageUrl, retryOriginalOnImageError } from "@/app/helpers/utils";
 import { RentExceedsBuyDialog } from "@/app/components/shared/RentExceedsBuyDialog";
+import { TakePhotoButton } from "@/app/components/shared/TakePhotoButton";
 import { BackLink } from "@/app/components/shared/BackLink";
 import { StruckPrice } from "@/app/components/shared/RentalPeriodPlanDropdown";
 import { buildGstSummary } from "@/app/helpers/gstLabel";
@@ -580,24 +581,30 @@ const CustomerCheckout = () => {
                           </ul>
                         )}
                         {files.length < 3 && (
-                          <label className="inline-flex">
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp"
-                              className="sr-only"
-                              multiple
-                              onChange={(e) => {
-                                if (e.target.files?.length) addPrescriptionFiles(l.listingId, e.target.files);
-                                e.target.value = "";
-                              }}
+                          <div className="flex flex-wrap gap-2">
+                            <label className="inline-flex">
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp"
+                                className="sr-only"
+                                multiple
+                                onChange={(e) => {
+                                  if (e.target.files?.length) addPrescriptionFiles(l.listingId, e.target.files);
+                                  e.target.value = "";
+                                }}
+                              />
+                              <Button type="button" variant="outline" size="sm" className="h-8" asChild>
+                                <span>
+                                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                                  {files.length > 0 ? "Add another file" : "Upload prescription"}
+                                </span>
+                              </Button>
+                            </label>
+                            <TakePhotoButton
+                              className="h-8"
+                              onFile={(file) => addPrescriptionFiles(l.listingId, [file])}
                             />
-                            <Button type="button" variant="outline" size="sm" className="h-8" asChild>
-                              <span>
-                                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                {files.length > 0 ? "Add another file" : "Upload prescription"}
-                              </span>
-                            </Button>
-                          </label>
+                          </div>
                         )}
                       </div>
                     </div>

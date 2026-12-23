@@ -960,6 +960,7 @@ export const SupportChat = ({ vendorId }: SupportChatProps) => {
                           hint="Images, PDF, DOC, XLS, TXT"
                           showPreview={false}
                           disabled={aiThinking}
+                          allowCamera
                           onFilesSelected={(files) => void uploadAttachment(files[0])}
                           dropTitle="Attach a file"
                           dropDescription="Drag & drop or click to browse from your device"

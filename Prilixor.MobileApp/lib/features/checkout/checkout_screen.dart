@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +10,7 @@ import '../../core/providers/order_provider.dart';
 import '../../core/providers/address_provider.dart';
 import '../../core/models/cart_model.dart';
 import '../../core/models/medical_model.dart';
+import '../../core/utils/customer_photo_picker.dart';
 import '../../core/utils/platform_file_payload.dart';
 import '../../shared/utils/require_auth.dart';
 import '../../shared/widgets/brand_page_loader.dart';
@@ -276,13 +276,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _prescriptionFiles[line.listingId]?.isNotEmpty ?? false;
 
   Future<void> _pickPrescription(String listingId) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
+    final file = await pickCustomerPrescription(context);
+    if (file == null || !mounted) return;
     if (file.size > 5 * 1024 * 1024) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

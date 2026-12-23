@@ -8,6 +8,8 @@ import '../theme.dart';
 
 enum CustomerPhotoPickSource { camera, gallery }
 
+enum CustomerPrescriptionPickSource { camera, gallery, file }
+
 /// Camera + gallery chooser (mobile). Web falls back to gallery/files only.
 Future<CustomerPhotoPickSource?> showCustomerPhotoSourceSheet(BuildContext context) async {
   if (kIsWeb) {
@@ -152,6 +154,86 @@ class _PhotoSourceTile extends StatelessWidget {
   }
 }
 
+/// Camera, gallery, and PDF chooser for a prescription upload.
+Future<CustomerPrescriptionPickSource?> showCustomerPrescriptionSourceSheet(
+  BuildContext context,
+) async {
+  if (kIsWeb) {
+    return CustomerPrescriptionPickSource.file;
+  }
+
+  final colors = context.appColors;
+  return showModalBottomSheet<CustomerPrescriptionPickSource>(
+    context: context,
+    backgroundColor: colors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: colors.border,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Text(
+                'Add prescription',
+                style: TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Take a photo, choose from your gallery, or upload a PDF.',
+                style: TextStyle(
+                  color: colors.textMuted,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _PhotoSourceTile(
+                icon: Icons.photo_camera_outlined,
+                title: 'Take photo',
+                subtitle: 'Open the camera, then crop the photo',
+                onTap: () => Navigator.pop(ctx, CustomerPrescriptionPickSource.camera),
+              ),
+              const SizedBox(height: 8),
+              _PhotoSourceTile(
+                icon: Icons.photo_library_outlined,
+                title: 'Choose from gallery',
+                subtitle: 'Select an existing prescription photo',
+                onTap: () => Navigator.pop(ctx, CustomerPrescriptionPickSource.gallery),
+              ),
+              const SizedBox(height: 8),
+              _PhotoSourceTile(
+                icon: Icons.picture_as_pdf_outlined,
+                title: 'Choose image or PDF',
+                subtitle: 'Pick a file from this phone',
+                onTap: () => Navigator.pop(ctx, CustomerPrescriptionPickSource.file),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Returns a platform file ready for multipart upload.
 ///
 /// A camera photo opens the crop screen before it is returned. Cancelling
@@ -262,4 +344,59 @@ String _resolvedXFileName(XFile file) {
     return file.path.split('/').last;
   }
   return 'photo_${DateTime.now().millisecondsSinceEpoch}.jpg';
+}
+
+/// Returns a prescription image or PDF ready for upload.
+///
+/// A camera photo opens the crop screen before it is returned. Cancelling
+/// the crop drops the photo. Gallery and file picks are returned as chosen.
+Future<PlatformFile?> pickCustomerPrescriptionFile({
+  required CustomerPrescriptionPickSource source,
+}) async {
+  if (source == CustomerPrescriptionPickSource.camera) {
+    if (kIsWeb) return null;
+    final picker = ImagePicker();
+    final photo = await picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 85,
+      maxWidth: 2048,
+      preferredCameraDevice: CameraDevice.rear,
+    );
+    if (photo == null) return null;
+    final cropped = await _cropTakenPhoto(photo.path);
+    if (cropped == null) return null;
+    return _platformFileFromXFile(
+      XFile(
+        cropped.path,
+        name: 'prescription_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        mimeType: 'image/jpeg',
+      ),
+    );
+  }
+
+  if (source == CustomerPrescriptionPickSource.gallery && !kIsWeb) {
+    final picker = ImagePicker();
+    final photo = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 2048,
+    );
+    if (photo == null) return null;
+    return _platformFileFromXFile(photo);
+  }
+
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    withData: true,
+  );
+  if (result == null || result.files.isEmpty) return null;
+  return result.files.first;
+}
+
+/// Shows the prescription source sheet, then returns the chosen file.
+Future<PlatformFile?> pickCustomerPrescription(BuildContext context) async {
+  final source = await showCustomerPrescriptionSourceSheet(context);
+  if (source == null) return null;
+  return pickCustomerPrescriptionFile(source: source);
 }

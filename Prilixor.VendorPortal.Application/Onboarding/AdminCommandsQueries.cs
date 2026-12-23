@@ -1697,7 +1697,24 @@ internal sealed class AdminForceCancelRefundOrderCommandHandler(
     }
 }
 
-public sealed record AdminRestartOrderDispatchCommand(string AdminId, Guid OrderId) : ICommand<AdminOrderDto>;
+public sealed record AdminRestartOrderDispatchCommand(string AdminId, Guid OrderId, Guid? VendorId = null) : ICommand<AdminOrderDto>;
+
+public sealed record AdminEligibleVendorDto(
+    Guid VendorId,
+    Guid ListingId,
+    string VendorName,
+    int AvailableQuantity,
+    decimal DistanceKm);
+
+public sealed record GetAdminOrderEligibleVendorsQuery(Guid OrderId) : IQuery<List<AdminEligibleVendorDto>>;
+
+public sealed record GetAdminListingEligibleVendorsQuery(
+    Guid ListingId,
+    Guid CustomerId,
+    Guid? CustomerAddressId,
+    int Quantity,
+    Guid? ProductVariantId,
+    string DeliveryOption) : IQuery<List<AdminEligibleVendorDto>>;
 
 internal sealed class AdminRestartOrderDispatchCommandHandler(
     ICustomerRepository customers,
@@ -1728,6 +1745,9 @@ internal sealed class AdminRestartOrderDispatchCommandHandler(
                 ErrorCategory.Validation));
 
         order.Status = "awaiting_vendor_acceptance";
+        order.PreferredVendorId = request.VendorId is Guid chosenVendorId && chosenVendorId != Guid.Empty
+            ? chosenVendorId
+            : null;
         
         var agg = await customers.GetListingForCustomerAsync(order.VendorProductListingId, cancellationToken);
         if (agg is null)
@@ -1740,6 +1760,21 @@ internal sealed class AdminRestartOrderDispatchCommandHandler(
             if (reprocessVariant != null)
             {
                 listingTitle += $" ({Prilixor.VendorPortal.Application.Common.SizeFormatting.Format(reprocessVariant.SizeValue, reprocessVariant.SizeUnit)})";
+            }
+        }
+
+        if (order.PreferredVendorId is Guid assignedVendorId)
+        {
+            var eligible = await dispatch.ListEligibleVendorsAsync(order, agg.ProductId, cancellationToken);
+            if (eligible.All(x => x.VendorId != assignedVendorId))
+            {
+                order.Status = "dispatch_failed";
+                await customers.UpdateCustomerRentalOrderAsync(order, cancellationToken);
+                await customers.SaveChangesAsync(cancellationToken);
+                return Result.Failure<AdminOrderDto>(new Error(
+                    "admin.assign.vendor_ineligible",
+                    "That vendor cannot take this order. Check stock, listing status, and delivery range.",
+                    ErrorCategory.Validation));
             }
         }
 
@@ -1791,7 +1826,9 @@ internal sealed class AdminRestartOrderDispatchCommandHandler(
             ActionType = "ADMIN_RESTART_DISPATCH",
             EntityType = "CustomerRentalOrder",
             EntityId = order.Id,
-            Notes = "Admin restarted sequential dispatch to the nearest eligible vendor."
+            Notes = order.PreferredVendorId.HasValue
+                ? $"Admin offered the order to vendor {order.PreferredVendorId}."
+                : "Admin restarted sequential dispatch to the nearest eligible vendor."
         };
         await vendors.AddAdminAuditLogAsync(auditLog, cancellationToken);
 
@@ -1912,5 +1949,83 @@ internal sealed class GetAdminPendingContinuationListQueryHandler(
             Page = page,
             PageSize = pageSize,
         });
+    }
+}
+
+internal static class AdminEligibleVendorMapper
+{
+    public static async Task<List<AdminEligibleVendorDto>> MapAsync(
+        ICustomerRepository customers,
+        ISequentialDispatchService dispatch,
+        CustomerRentalOrder order,
+        Guid productId,
+        CancellationToken cancellationToken)
+    {
+        var ranked = await dispatch.ListEligibleVendorsAsync(order, productId, cancellationToken);
+        var listings = await customers.GetCandidateListingsByProductIdAsync(productId, cancellationToken);
+        var names = listings
+            .GroupBy(x => x.VendorId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.VendorBusinessName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? "Vendor");
+
+        return ranked.Select(x => new AdminEligibleVendorDto(
+            x.VendorId,
+            x.ListingId,
+            names.TryGetValue(x.VendorId, out var name) ? name : "Vendor",
+            x.InventoryAvailable,
+            x.DistanceKm)).ToList();
+    }
+}
+
+internal sealed class GetAdminOrderEligibleVendorsQueryHandler(
+    ICustomerRepository customers,
+    ISequentialDispatchService dispatch)
+    : IQueryHandler<GetAdminOrderEligibleVendorsQuery, List<AdminEligibleVendorDto>>
+{
+    public async Task<Result<List<AdminEligibleVendorDto>>> Handle(
+        GetAdminOrderEligibleVendorsQuery request,
+        CancellationToken cancellationToken)
+    {
+        var row = await customers.GetCustomerOrderByIdAsync(request.OrderId, cancellationToken);
+        if (row is null)
+            return Result.Failure<List<AdminEligibleVendorDto>>(new Error("customers.order_not_found", "Order not found.", ErrorCategory.NotFound));
+
+        var listing = await customers.GetListingForCustomerAsync(row.Order.VendorProductListingId, cancellationToken);
+        if (listing is null)
+            return Result.Failure<List<AdminEligibleVendorDto>>(new Error("customers.listing_not_found", "Original listing not found.", ErrorCategory.NotFound));
+
+        var vendors = await AdminEligibleVendorMapper.MapAsync(
+            customers, dispatch, row.Order, listing.ProductId, cancellationToken);
+        return Result.Success(vendors);
+    }
+}
+
+internal sealed class GetAdminListingEligibleVendorsQueryHandler(
+    ICustomerRepository customers,
+    ISequentialDispatchService dispatch)
+    : IQueryHandler<GetAdminListingEligibleVendorsQuery, List<AdminEligibleVendorDto>>
+{
+    public async Task<Result<List<AdminEligibleVendorDto>>> Handle(
+        GetAdminListingEligibleVendorsQuery request,
+        CancellationToken cancellationToken)
+    {
+        var listing = await customers.GetListingForCustomerAsync(request.ListingId, cancellationToken);
+        if (listing is null)
+            return Result.Failure<List<AdminEligibleVendorDto>>(new Error("customers.listing_not_found", "Listing not found.", ErrorCategory.NotFound));
+
+        var order = new CustomerRentalOrder
+        {
+            CustomerId = request.CustomerId,
+            VendorProductListingId = request.ListingId,
+            CustomerAddressId = request.CustomerAddressId,
+            Quantity = Math.Max(1, request.Quantity),
+            ProductVariantId = request.ProductVariantId,
+            DeliveryOption = string.IsNullOrWhiteSpace(request.DeliveryOption) ? "standard" : request.DeliveryOption,
+            PlacedByAdminId = Guid.Empty,
+            OrderNumber = "preview",
+        };
+
+        var vendors = await AdminEligibleVendorMapper.MapAsync(
+            customers, dispatch, order, listing.ProductId, cancellationToken);
+        return Result.Success(vendors);
     }
 }

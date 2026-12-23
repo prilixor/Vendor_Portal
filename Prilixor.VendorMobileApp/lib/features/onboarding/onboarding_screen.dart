@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -19,6 +18,7 @@ import '../../core/theme.dart';
 import '../../core/utils/device_location.dart';
 import '../../core/utils/indian_mobile_phone.dart';
 import '../../core/utils/multipart_file_util.dart';
+import '../../core/utils/vendor_photo_picker.dart';
 import '../../core/utils/place_search.dart';
 import 'document_preview_screen.dart';
 import '../../shared/widgets/admin_comment_hint.dart';
@@ -879,15 +879,18 @@ class _DocumentsTabState extends State<_DocumentsTab> with AutomaticKeepAliveCli
       return;
     }
 
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+    final file = await pickVendorDocument(
+      context,
+      allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+      title: 'Add document',
+      subtitle: 'Take a photo, choose from your gallery, or upload a PDF.',
+      fileTitle: 'Choose image or PDF',
+      fileSubtitle: 'Pick a file from this phone',
       // Web: stream large PDFs instead of loading all bytes into memory.
       withData: !kIsWeb,
       withReadStream: kIsWeb,
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
+    if (file == null) return;
     if (platformFileNeedsBytes(file)) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
