@@ -273,13 +273,10 @@ Future<PlatformFile?> pickCustomerPhotoFile({
     return _platformFileFromXFile(photo);
   }
 
-  final result = await FilePicker.platform.pickFiles(
+  return FilePicker.pickFile(
     type: FileType.custom,
     allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-    withData: true,
   );
-  if (result == null || result.files.isEmpty) return null;
-  return result.files.first;
 }
 
 const _cropAspectRatios = <CropAspectRatioPresetData>[
@@ -327,14 +324,8 @@ Future<CroppedFile?> _cropTakenPhoto(String sourcePath) {
 
 Future<PlatformFile> _platformFileFromXFile(XFile file) async {
   final name = _resolvedXFileName(file);
-  final path = file.path;
-  if (!kIsWeb && path.isNotEmpty) {
-    final length = await file.length();
-    return PlatformFile(name: name, size: length, path: path);
-  }
-
-  final bytes = await file.readAsBytes();
-  return PlatformFile(name: name, size: bytes.length, bytes: bytes);
+  final length = await file.length();
+  return XFilePlatformFile(file, name: name, length: length);
 }
 
 String _resolvedXFileName(XFile file) {
@@ -385,13 +376,10 @@ Future<PlatformFile?> pickCustomerPrescriptionFile({
     return _platformFileFromXFile(photo);
   }
 
-  final result = await FilePicker.platform.pickFiles(
+  return FilePicker.pickFile(
     type: FileType.custom,
     allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-    withData: true,
   );
-  if (result == null || result.files.isEmpty) return null;
-  return result.files.first;
 }
 
 /// Shows the prescription source sheet, then returns the chosen file.
@@ -399,4 +387,44 @@ Future<PlatformFile?> pickCustomerPrescription(BuildContext context) async {
   final source = await showCustomerPrescriptionSourceSheet(context);
   if (source == null) return null;
   return pickCustomerPrescriptionFile(source: source);
+}
+
+/// Wraps a camera or gallery [XFile] so upload screens can keep using [PlatformFile].
+base class XFilePlatformFile extends PlatformFile {
+  XFilePlatformFile(
+    this._file, {
+    required this._name,
+    this._length,
+  });
+
+  final XFile _file;
+  final String _name;
+  final int? _length;
+
+  @override
+  String get name => _name;
+
+  @override
+  Uri get uri {
+    final path = _file.path;
+    if (path.isEmpty) return Uri();
+    if (kIsWeb) return Uri.parse(path);
+    return Uri.file(path);
+  }
+
+  @override
+  XFile get xFile => _file;
+
+  @override
+  int? lengthSync() => _length;
+
+  @override
+  Future<int> length() async => _length ?? await _file.length();
+
+  @override
+  Future<Uint8List> readAsBytes() => _file.readAsBytes();
+
+  @override
+  Stream<Uint8List> readAsByteStream() =>
+      _file.openRead().map((chunk) => Uint8List.fromList(chunk));
 }

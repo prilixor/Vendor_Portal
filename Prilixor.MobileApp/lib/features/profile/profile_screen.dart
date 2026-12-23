@@ -59,14 +59,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (source == null || !mounted) return;
       final file = await pickCustomerPhotoFile(source: source);
       if (file == null || !mounted) return;
-      if (file.size > 5 * 1024 * 1024) {
+      final size = await platformFileByteLength(file);
+      if (!mounted) return;
+      if (size > 5 * 1024 * 1024) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Photo must be at most 5 MB.')),
         );
         return;
       }
       final path = safePlatformFilePath(file);
-      final bytes = file.bytes;
+      final bytes = await readPlatformFileBytes(file);
+      if (!mounted) return;
       if ((bytes == null || bytes.isEmpty) && (path == null || path.isEmpty)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not read that photo. Try another image.')),
