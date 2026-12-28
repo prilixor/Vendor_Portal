@@ -78,6 +78,7 @@ internal sealed class SequentialDispatchService(
                 await DispatchOfferClosing.NotifyClosedAsync(
                     vendors,
                     notice.VendorId,
+                    notice.OrderId,
                     notice.OrderNumber,
                     DispatchOfferClosing.MessageForClosedOrder(notice.OrderNumber, notice.OrderStatus),
                     now,
@@ -295,6 +296,7 @@ internal sealed class SequentialDispatchService(
                 Channel = "in_app",
                 Status = "sent",
                 SentAt = DateTimeOffset.UtcNow,
+                RelatedOrderId = order.Id,
             },
             cancellationToken);
         vendorsDirty = true;

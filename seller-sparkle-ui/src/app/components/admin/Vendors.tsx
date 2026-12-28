@@ -113,7 +113,7 @@ const Vendors = () => {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 text-sm font-semibold leading-5 [overflow-wrap:anywhere] sm:text-[15px]">
+                          <p className="min-w-0 truncate text-sm font-semibold leading-5 sm:text-[15px]" title={name}>
                             {name}
                           </p>
                           <StatusBadge
@@ -126,7 +126,7 @@ const Vendors = () => {
                         ) : null}
                         <CopyableEmail
                           email={v.email}
-                          truncate={false}
+                          truncate
                           className="mt-0.5"
                           textClassName="text-xs"
                         />

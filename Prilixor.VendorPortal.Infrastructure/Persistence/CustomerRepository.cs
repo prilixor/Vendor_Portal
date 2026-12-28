@@ -1383,6 +1383,9 @@ public sealed class CustomerRepository(
             hints.TryGetValue(o.VendorProductListingId, out var hint);
             var listing = map.GetValueOrDefault(o.VendorProductListingId);
             var image = ResolveOrderPrimaryImageUrl(listing, productMap);
+            var prescriptionRequired = listing is not null
+                && productMap.TryGetValue(listing.ProductId, out var product)
+                && (product.Category?.PrescriptionRequired ?? false);
             items.Add(new CustomerOrderDto(
                 o.Id,
                 o.OrderNumber,
@@ -1414,7 +1417,8 @@ public sealed class CustomerRepository(
                 RentalFinalPrice: o.RentalFinalPrice,
                 IsExtended: o.IsExtended,
                 DiscountCode: o.DiscountCode,
-                DiscountAmount: o.DiscountAmount));
+                DiscountAmount: o.DiscountAmount,
+                PrescriptionRequired: prescriptionRequired));
         }
 
         var withReturns = await OrderReturnMapper.AttachAsync(this, items, cancellationToken);
@@ -1982,6 +1986,37 @@ public sealed class CustomerRepository(
     public Task<CustomerRentalOrder?> GetCustomerOrderEntityByIdAsync(Guid orderId, CancellationToken cancellationToken) =>
         customerDb.CustomerRentalOrders
             .FirstOrDefaultAsync(o => o.Id == orderId && !o.IsDeleted, cancellationToken);
+
+    public async Task<int> SumOpenOrderQuantityAsync(Guid listingId, Guid? productVariantId, CancellationToken cancellationToken)
+    {
+        var query = customerDb.CustomerRentalOrders.AsNoTracking()
+            .Where(o => !o.IsDeleted
+                && o.VendorProductListingId == listingId
+                && (o.Status.ToLower() == "awaiting_payment" || o.Status.ToLower() == "awaiting_vendor_acceptance"));
+        query = productVariantId.HasValue
+            ? query.Where(o => o.ProductVariantId == productVariantId)
+            : query.Where(o => o.ProductVariantId == null);
+        return await query.SumAsync(o => (int?)o.Quantity, cancellationToken) ?? 0;
+    }
+
+    public async Task<int> SumReservedOrderQuantityAsync(Guid listingId, CancellationToken cancellationToken)
+    {
+        return await customerDb.CustomerRentalOrders.AsNoTracking()
+            .Where(o => !o.IsDeleted
+                && o.VendorProductListingId == listingId
+                && (o.Status.ToLower() == "confirmed" || o.Status.ToLower() == "in_transit"))
+            .SumAsync(o => (int?)o.Quantity, cancellationToken) ?? 0;
+    }
+
+    public async Task<int> SumRentedOrderQuantityAsync(Guid listingId, CancellationToken cancellationToken)
+    {
+        return await customerDb.CustomerRentalOrders.AsNoTracking()
+            .Where(o => !o.IsDeleted
+                && o.VendorProductListingId == listingId
+                && o.Status.ToLower() == "active"
+                && o.OrderType.ToLower() != "buy")
+            .SumAsync(o => (int?)o.Quantity, cancellationToken) ?? 0;
+    }
 
     public async Task<CustomerRentalOrderWithListing?> GetCustomerOrderByIdAsync(Guid orderId, CancellationToken cancellationToken)
     {
@@ -2957,14 +2992,14 @@ public sealed class CustomerRepository(
             where !offer.IsDeleted
                   && (offer.Status == "pending" || offer.Status == "queued")
                   && (order.IsDeleted || order.Status != "awaiting_vendor_acceptance")
-            select new { offer, order.OrderNumber, order.Status }
+            select new { offer, order.Id, order.OrderNumber, order.Status }
         ).ToListAsync(cancellationToken);
 
         var notices = new List<ClosedVendorOfferNotice>();
         foreach (var row in rows)
         {
             if (string.Equals(row.offer.Status, "pending", StringComparison.OrdinalIgnoreCase))
-                notices.Add(new ClosedVendorOfferNotice(row.offer.VendorId, row.OrderNumber, row.Status));
+                notices.Add(new ClosedVendorOfferNotice(row.offer.VendorId, row.OrderNumber, row.Status, row.Id));
             row.offer.Status = "expired";
             row.offer.RespondedAt = now;
         }
@@ -4485,6 +4520,7 @@ public sealed class CustomerRepository(
         var products = await commonDb.Products
             .AsNoTracking()
             .Include(p => p.ProductImages)
+            .Include(p => p.Category)
             .Where(p => ids.Contains(p.Id) && !p.IsDeleted)
             .ToListAsync(cancellationToken);
 

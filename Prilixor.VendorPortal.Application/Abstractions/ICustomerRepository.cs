@@ -57,6 +57,18 @@ public interface ICustomerRepository
     Task<CustomerRentalOrderWithListing?> GetVendorOrderAsync(Guid vendorId, Guid orderId, CancellationToken cancellationToken);
     Task<CustomerRentalOrderWithListing?> GetCustomerOrderByIdAsync(Guid orderId, CancellationToken cancellationToken);
     Task<CustomerRentalOrder?> GetCustomerOrderEntityByIdAsync(Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Quantity already promised on this listing by unpaid drafts and paid orders still waiting for a vendor.
+    /// Those orders do not reduce inventory until a vendor accepts, so checkout must count them or the last unit can be sold twice.
+    /// </summary>
+    Task<int> SumOpenOrderQuantityAsync(Guid listingId, Guid? productVariantId, CancellationToken cancellationToken);
+
+    /// <summary>Units held as reserved after a vendor accepted the order and before it becomes active.</summary>
+    Task<int> SumReservedOrderQuantityAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>Units currently out on active rentals for this listing.</summary>
+    Task<int> SumRentedOrderQuantityAsync(Guid listingId, CancellationToken cancellationToken);
     Task<List<CustomerRentalOrderWithListing>> GetAllCustomerOrdersForAdminAsync(CancellationToken cancellationToken);
     Task<List<CustomerRentalOrderWithListing>?> GetCustomerOrderGroupForAdminAsync(Guid orderId, CancellationToken cancellationToken);
     Task<AdminOrderListResult> SearchAdminOrderSummariesAsync(AdminOrderListQuerySpec spec, CancellationToken cancellationToken);

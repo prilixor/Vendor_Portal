@@ -39,7 +39,12 @@ public sealed class RegisterCustomerCommandValidator : AbstractValidator<Registe
     public RegisterCustomerCommandValidator()
     {
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
-        RuleFor(x => x.FullName).NotEmpty().MinimumLength(2).MaximumLength(200);
+        RuleFor(x => x.FullName)
+            .NotEmpty()
+            .MinimumLength(2)
+            .MaximumLength(200)
+            .Must(name => name.All(ch => char.IsLetter(ch) || char.IsWhiteSpace(ch) || ch is '.' or '-' or '\''))
+            .WithMessage("Full name can only contain letters, spaces, dots, hyphens, and apostrophes.");
         RuleFor(x => x.Phone)
             .NotEmpty()
             .WithMessage("Phone number is required.")
@@ -264,7 +269,12 @@ public sealed class UpdateCustomerProfileCommandValidator : AbstractValidator<Up
 {
     public UpdateCustomerProfileCommandValidator()
     {
-        RuleFor(x => x.FullName).NotEmpty().MinimumLength(2).MaximumLength(200);
+        RuleFor(x => x.FullName)
+            .NotEmpty()
+            .MinimumLength(2)
+            .MaximumLength(200)
+            .Must(name => name.All(ch => char.IsLetter(ch) || char.IsWhiteSpace(ch) || ch is '.' or '-' or '\''))
+            .WithMessage("Full name can only contain letters, spaces, dots, hyphens, and apostrophes.");
         RuleFor(x => x.Phone)
             .Must(p => string.IsNullOrWhiteSpace(p) || IndianMobilePhone.IsValid(p))
             .WithMessage(IndianMobilePhone.InvalidMessage);
@@ -437,7 +447,11 @@ public sealed class AddCustomerAddressCommandValidator : AbstractValidator<AddCu
         RuleFor(x => x.Line1).NotEmpty().MaximumLength(500);
         RuleFor(x => x.City).NotEmpty().MaximumLength(120);
         RuleFor(x => x.State).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.Postal).NotEmpty().MaximumLength(30);
+        RuleFor(x => x.Postal)
+            .NotEmpty()
+            .MaximumLength(30)
+            .Must(IndianPostalCode.IsValid)
+            .WithMessage(IndianPostalCode.InvalidMessage);
         RuleFor(x => x.Latitude)
             .NotNull()
             .WithErrorCode("customers.address_pin_required")
@@ -496,7 +510,7 @@ internal sealed class AddCustomerAddressCommandHandler(ICustomerRepository custo
             Line1 = request.Line1.Trim(),
             City = request.City.Trim(),
             State = request.State.Trim(),
-            Postal = request.Postal.Trim(),
+            Postal = IndianPostalCode.TryNormalize(request.Postal, out var postal) ? postal : request.Postal.Trim(),
             Latitude = request.Latitude,
             Longitude = request.Longitude,
             IsDefault = request.SetAsDefault,
@@ -538,7 +552,11 @@ public sealed class UpdateCustomerAddressCommandValidator : AbstractValidator<Up
         RuleFor(x => x.Line1).NotEmpty().MaximumLength(500);
         RuleFor(x => x.City).NotEmpty().MaximumLength(120);
         RuleFor(x => x.State).NotEmpty().MaximumLength(120);
-        RuleFor(x => x.Postal).NotEmpty().MaximumLength(30);
+        RuleFor(x => x.Postal)
+            .NotEmpty()
+            .MaximumLength(30)
+            .Must(IndianPostalCode.IsValid)
+            .WithMessage(IndianPostalCode.InvalidMessage);
         RuleFor(x => x.Latitude)
             .NotNull()
             .WithErrorCode("customers.address_pin_required")
@@ -598,7 +616,7 @@ internal sealed class UpdateCustomerAddressCommandHandler(ICustomerRepository cu
         addr.Line1 = request.Line1.Trim();
         addr.City = request.City.Trim();
         addr.State = request.State.Trim();
-        addr.Postal = request.Postal.Trim();
+        addr.Postal = IndianPostalCode.TryNormalize(request.Postal, out var postal) ? postal : request.Postal.Trim();
         addr.Latitude = request.Latitude;
         addr.Longitude = request.Longitude;
         addr.IsDefault = request.SetAsDefault;
@@ -815,7 +833,8 @@ public sealed record CustomerOrderDto(
     string? DiscountCode = null,
     decimal DiscountAmount = 0,
     DateTime CreatedOnUtc = default,
-    OrderCancelInfoDto? CancelInfo = null);
+    OrderCancelInfoDto? CancelInfo = null,
+    bool PrescriptionRequired = false);
 
 internal static class CustomerOrderPricingRules
 {
@@ -1187,10 +1206,12 @@ internal sealed class QuoteCustomerOrdersCommandHandler(
             if (trackedListing is null)
                 return Result.Failure<CustomerOrderQuoteDto>(new Error("customers.listing_not_found", "Listing not found.", ErrorCategory.NotFound));
 
+            var held = await customers.SumOpenOrderQuantityAsync(trackedListing.Id, line.ProductVariantId, cancellationToken);
+            var listingInventory = await vendors.GetVendorInventoryByListingIdAsync(trackedListing.Id, cancellationToken);
             if (line.ProductVariantId.HasValue)
             {
                 var varAvailable = CustomerMarketplaceStock.ResolveAvailable(agg, line.ProductVariantId);
-                if (varAvailable < line.Quantity)
+                if (varAvailable - held < line.Quantity)
                     return Result.Failure<CustomerOrderQuoteDto>(new Error(
                         "customers.insufficient_stock",
                         $"Not enough availability for \"{trackedListing.ListingTitle}\" ({CustomerMarketplaceStock.SizeOrSkuLabel(agg, line.ProductVariantId)}).",
@@ -1198,8 +1219,11 @@ internal sealed class QuoteCustomerOrdersCommandHandler(
             }
             else
             {
-                var available = CustomerMarketplaceStock.ResolveAvailable(agg, null);
-                if (available < line.Quantity)
+                var listingAvailable = listingInventory?.AvailableQuantity ?? trackedListing.AvailableQuantity;
+                var available = Math.Min(
+                    CustomerMarketplaceStock.ResolveAvailable(agg, null),
+                    Math.Max(0, listingAvailable));
+                if (available - held < line.Quantity)
                     return Result.Failure<CustomerOrderQuoteDto>(new Error(
                         "customers.insufficient_stock",
                         $"Not enough availability for \"{trackedListing.ListingTitle}\".",
@@ -1558,10 +1582,12 @@ internal sealed class PlaceCustomerOrdersCommandHandler(
                 continue;
             }
 
+            var held = await customers.SumOpenOrderQuantityAsync(trackedListing.Id, line.ProductVariantId, cancellationToken);
+            var listingInventory = await vendors.GetVendorInventoryByListingIdAsync(trackedListing.Id, cancellationToken);
             if (line.ProductVariantId.HasValue)
             {
                 var varAvailable = CustomerMarketplaceStock.ResolveAvailable(agg, line.ProductVariantId);
-                if (varAvailable < line.Quantity)
+                if (varAvailable - held < line.Quantity)
                 {
                     var suggestions = BuildVariantSuggestions(agg, line.ProductVariantId.Value);
                     var suggestionHint = suggestions.Count > 0
@@ -1580,8 +1606,11 @@ internal sealed class PlaceCustomerOrdersCommandHandler(
             }
             else
             {
-                var available = CustomerMarketplaceStock.ResolveAvailable(agg, null);
-                if (available < line.Quantity)
+                var listingAvailable = listingInventory?.AvailableQuantity ?? trackedListing.AvailableQuantity;
+                var available = Math.Min(
+                    CustomerMarketplaceStock.ResolveAvailable(agg, null),
+                    Math.Max(0, listingAvailable));
+                if (available - held < line.Quantity)
                 {
                     failed.Add(new FailedCustomerOrderLineDto(
                         line.ListingId,
@@ -2092,6 +2121,7 @@ internal sealed class GetCustomerOrderDetailQueryHandler(
             title += $" ({row.VariantDescription})";
         }
         var files = await customers.GetCustomerOrderPrescriptionFilesAsync(o.Id, cancellationToken);
+        var listingAggregate = await customers.GetListingForCustomerAsync(o.VendorProductListingId, cancellationToken);
         var dto = new CustomerOrderDto(
             o.Id,
             o.OrderNumber,
@@ -2132,7 +2162,8 @@ internal sealed class GetCustomerOrderDetailQueryHandler(
             PrescriptionFiles: files.Select(f => CustomerPrescriptionRules.ToDto(f, fileUrlResolver)).ToList(),
             IsExtended: o.IsExtended,
             DiscountCode: o.DiscountCode,
-            DiscountAmount: o.DiscountAmount);
+            DiscountAmount: o.DiscountAmount,
+            PrescriptionRequired: listingAggregate?.CategoryPrescriptionRequired ?? false);
         var withReturn = await OrderReturnMapper.AttachAsync(customers, dto, cancellationToken);
         return Result.Success(await OrderCancellationMapper.AttachAsync(customers, withReturn, cancellationToken));
     }

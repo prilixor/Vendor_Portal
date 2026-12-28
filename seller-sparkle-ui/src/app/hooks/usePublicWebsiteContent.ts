@@ -5,7 +5,7 @@ import {
 } from "@/app/services/websiteContentApi";
 
 export const PUBLIC_WEBSITE_CONTENT_QUERY_KEY = ["publicWebsiteContent"] as const;
-const CACHE_KEY = "bm-public-website-content-v1";
+const CACHE_KEY = "bm-public-website-content-v2";
 
 export function readCachedPublicContent(): FullWebsiteContentDto | undefined {
   try {

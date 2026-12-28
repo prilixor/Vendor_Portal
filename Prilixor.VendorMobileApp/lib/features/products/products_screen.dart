@@ -9,6 +9,9 @@ import '../../core/theme.dart';
 import '../../core/utils/debouncer.dart';
 import '../../shared/widgets/brand_page_loader.dart';
 import '../../shared/widgets/listing_thumb.dart';
+import '../../shared/widgets/vendor_operations_lock.dart';
+import '../../core/providers/vendor_onboarding_provider.dart';
+import '../../core/utils/vendor_operations_lock.dart';
 import 'listing_type_picker_screen.dart';
 import 'product_detail_screen.dart';
 
@@ -228,7 +231,13 @@ class _ProductsScreenState extends State<ProductsScreen>
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<VendorCatalogProvider>(context);
-    final pending = Provider.of<VendorProfileProvider>(context).isPending;
+    final profile = Provider.of<VendorProfileProvider>(context);
+    final onboarding = Provider.of<VendorOnboardingProvider>(context);
+    final pending = vendorOperationsBlocked(
+      accountStatus: profile.status?.accountStatus,
+      documents: onboarding.documents,
+      bankAccounts: onboarding.bankAccounts,
+    );
     final isChemicalTab = _tabController.index == 1;
     final filtered = _filtered(provider.listingRows);
     final catalogTotal =
@@ -242,7 +251,8 @@ class _ProductsScreenState extends State<ProductsScreen>
     final statusLabel =
         _statusFilters.firstWhere((e) => e.$1 == _statusFilter).$2;
 
-    return Scaffold(
+    return VendorOperationsLock(
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Products'),
         actions: [
@@ -399,6 +409,7 @@ class _ProductsScreenState extends State<ProductsScreen>
           ],
         ),
       ),
+    ),
     );
   }
 }

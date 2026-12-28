@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { TakePhotoButton } from "@/app/components/shared/TakePhotoButton";
 import type { CustomerPrescriptionFileApi } from "@/app/services/customerApi";
+import { withUploadAccessToken } from "@/app/helpers/uploadAccess";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp";
 
@@ -62,9 +63,9 @@ export function OrderPrescriptionFilesCard({
                 className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/20 px-3 py-2"
               >
                 {isImage(file.contentType, file.originalFileName) ? (
-                  <a href={file.fileUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                  <a href={withUploadAccessToken(file.fileUrl)} target="_blank" rel="noreferrer" className="shrink-0">
                     <img
-                      src={file.fileUrl}
+                      src={withUploadAccessToken(file.fileUrl)}
                       alt={file.originalFileName || "Prescription"}
                       className="h-12 w-12 rounded-md object-cover"
                     />
@@ -73,7 +74,7 @@ export function OrderPrescriptionFilesCard({
                   <FileText className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-300" />
                 )}
                 <a
-                  href={file.fileUrl}
+                  href={withUploadAccessToken(file.fileUrl)}
                   target="_blank"
                   rel="noreferrer"
                   className="min-w-0 flex-1 truncate text-sm font-medium text-teal-800 underline-offset-2 hover:underline dark:text-teal-200"

@@ -478,4 +478,53 @@ public class WebsiteHowItWorksStepConfiguration : IEntityTypeConfiguration<Websi
     }
 }
 
+public class WebsiteRentalSettingsConfiguration : IEntityTypeConfiguration<WebsiteRentalSettings>
+{
+    public void Configure(EntityTypeBuilder<WebsiteRentalSettings> builder)
+    {
+        builder.ToTable("website_rental_settings");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id");
+        builder.Property(x => x.IsEnabled).HasColumnName("is_enabled").HasDefaultValue(true);
+
+        builder.Property(x => x.CreatedOnUtc).HasColumnName("created_at");
+        builder.Property(x => x.ModifiedOnUtc).HasColumnName("updated_at");
+        builder.Property(x => x.IsDeleted).HasColumnName("is_deleted");
+
+        builder.Ignore(x => x.CreatedBy);
+        builder.Ignore(x => x.ModifiedBy);
+        builder.Ignore(x => x.DeletedAt);
+        builder.Ignore(x => x.DeletedBy);
+
+        builder.HasQueryFilter(x => !x.IsDeleted);
+    }
+}
+
+public class WebsiteRentalCityConfiguration : IEntityTypeConfiguration<WebsiteRentalCity>
+{
+    public void Configure(EntityTypeBuilder<WebsiteRentalCity> builder)
+    {
+        builder.ToTable("website_rental_cities");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasColumnName("id");
+        builder.Property(x => x.Slug).HasColumnName("slug").HasMaxLength(80).IsRequired();
+        builder.Property(x => x.Name).HasColumnName("name").HasMaxLength(80).IsRequired();
+        builder.Property(x => x.Note).HasColumnName("note").IsRequired();
+        builder.Property(x => x.SortOrder).HasColumnName("sort_order");
+        builder.Property(x => x.IsPublished).HasColumnName("is_published");
+
+        builder.Property(x => x.CreatedOnUtc).HasColumnName("created_at");
+        builder.Property(x => x.ModifiedOnUtc).HasColumnName("updated_at");
+        builder.Property(x => x.IsDeleted).HasColumnName("is_deleted");
+
+        builder.Ignore(x => x.CreatedBy);
+        builder.Ignore(x => x.ModifiedBy);
+        builder.Ignore(x => x.DeletedAt);
+        builder.Ignore(x => x.DeletedBy);
+
+        builder.HasQueryFilter(x => !x.IsDeleted);
+        builder.HasIndex(x => x.Slug).IsUnique().HasFilter("is_deleted = false");
+    }
+}
+
 

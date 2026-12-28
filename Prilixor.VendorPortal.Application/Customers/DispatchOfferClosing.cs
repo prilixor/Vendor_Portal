@@ -3,7 +3,7 @@ using Prilixor.VendorPortal.Domain.Vendors;
 
 namespace Prilixor.VendorPortal.Application.Customers;
 
-public sealed record ClosedVendorOfferNotice(Guid VendorId, string OrderNumber, string OrderStatus);
+public sealed record ClosedVendorOfferNotice(Guid VendorId, string OrderNumber, string OrderStatus, Guid OrderId);
 
 /// <summary>
 /// A vendor request stays open only while the product is awaiting acceptance.
@@ -34,7 +34,7 @@ public static class DispatchOfferClosing
         }
 
         foreach (var vendorId in pendingVendorIds.Distinct())
-            await NotifyClosedAsync(vendors, vendorId, orderNumber, message, now, cancellationToken);
+            await NotifyClosedAsync(vendors, vendorId, orderId, orderNumber, message, now, cancellationToken);
     }
 
     public static string MessageForClosedOrder(string orderNumber, string orderStatus)
@@ -50,6 +50,7 @@ public static class DispatchOfferClosing
     public static Task NotifyClosedAsync(
         IVendorOnboardingRepository vendors,
         Guid vendorId,
+        Guid orderId,
         string orderNumber,
         string message,
         DateTimeOffset now,
@@ -64,6 +65,7 @@ public static class DispatchOfferClosing
                 Channel = "in_app",
                 Status = "sent",
                 SentAt = now,
+                RelatedOrderId = orderId,
             },
             cancellationToken);
 }

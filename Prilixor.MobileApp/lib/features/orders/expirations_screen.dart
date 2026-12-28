@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/utils/order_badges.dart';
 import '../../shared/widgets/brand_page_loader.dart';
 import '../../shared/widgets/catalog_image.dart';
+import 'order_detail_screen.dart';
 
 class ExpirationsScreen extends StatefulWidget {
   const ExpirationsScreen({super.key});
@@ -98,11 +99,16 @@ class _ExpirationsScreenState extends State<ExpirationsScreen> {
                                     const SizedBox(height: 12),
                                     ...entry.value.map((item) {
                                       final urgent = item.daysLeft <= 3;
-                                      return Container(
+                                      return Material(
+                                        color: colors.surfaceElevated,
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: () => _openOrder(item),
+                                        child: Container(
                                         margin: const EdgeInsets.only(bottom: 10),
                                         padding: const EdgeInsets.all(12),
                                         decoration: BoxDecoration(
-                                          color: colors.surfaceElevated,
                                           borderRadius: BorderRadius.circular(12),
                                           border: Border.all(color: colors.border),
                                         ),
@@ -159,6 +165,8 @@ class _ExpirationsScreenState extends State<ExpirationsScreen> {
                                             ),
                                           ],
                                         ),
+                                      ),
+                                      ),
                                       );
                                     }),
                                   ],
@@ -168,6 +176,33 @@ class _ExpirationsScreenState extends State<ExpirationsScreen> {
                           ],
                         ),
                 ),
+    );
+  }
+
+  Future<void> _openOrder(ExpiringOrderModel item) async {
+    final orders = Provider.of<OrderProvider>(context, listen: false);
+    if (orders.orders.isEmpty) {
+      await orders.fetchOrders();
+    }
+    if (!mounted) return;
+    final matches = orders.orders
+        .where((order) =>
+            order.orderNumber == item.orderNumber || order.id == item.orderId)
+        .toList();
+    if (matches.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open this order.')),
+      );
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrderDetailScreen(
+          orderNumber: matches.first.orderNumber,
+          ordersInGroup: matches,
+        ),
+      ),
     );
   }
 

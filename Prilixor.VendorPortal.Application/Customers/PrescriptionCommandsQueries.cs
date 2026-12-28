@@ -208,6 +208,14 @@ internal sealed class UploadCustomerOrderPrescriptionCommandHandler(
             return Result.Failure<CustomerPrescriptionFileDto>(new Error(
                 "customers.listing_not_found", "Listing not found.", ErrorCategory.NotFound));
 
+        if (!listing.CategoryPrescriptionRequired)
+        {
+            return Result.Failure<CustomerPrescriptionFileDto>(new Error(
+                "customers.prescriptions.not_required",
+                "This product does not require a prescription.",
+                ErrorCategory.Validation));
+        }
+
         var rxGate = await legalAcceptances.BuildScreenAcceptancesAsync(
             LegalCatalog.ActorTypes.Customer,
             request.CustomerId,

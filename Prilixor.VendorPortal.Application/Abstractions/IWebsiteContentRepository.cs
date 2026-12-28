@@ -56,6 +56,16 @@ public interface IWebsiteContentRepository
     Task<WebsiteHowItWorksStep?> GetHowItWorksStepByIdAsync(Guid id, CancellationToken ct = default);
     Task UpsertHowItWorksStepAsync(WebsiteHowItWorksStep step, CancellationToken ct = default);
     Task DeleteHowItWorksStepAsync(Guid id, CancellationToken ct = default);
+
+    Task EnsureRentalCitiesAsync(CancellationToken ct = default);
+    Task<RentalCitySnapshot?> TryGetRentalSnapshotAsync(CancellationToken ct = default);
+    Task SetRentalEnabledAsync(bool isEnabled, CancellationToken ct = default);
+    Task<bool> RentalCitySlugExistsAsync(string slug, Guid exceptId, CancellationToken ct = default);
+    Task<WebsiteRentalCity> UpsertRentalCityAsync(WebsiteRentalCity city, CancellationToken ct = default);
+    Task DeleteRentalCityAsync(Guid id, CancellationToken ct = default);
+    Task MoveRentalCityAsync(Guid id, int direction, CancellationToken ct = default);
 }
+
+public sealed record RentalCitySnapshot(bool Enabled, IReadOnlyList<WebsiteRentalCity> Cities);
 
 

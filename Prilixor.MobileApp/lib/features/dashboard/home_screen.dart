@@ -487,8 +487,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         final width = constraints.maxWidth;
+                        final columns = width >= 1200
+                            ? 4
+                            : width >= 900
+                                ? 3
+                                : 2;
                         final cardWidth = width.isFinite
-                            ? (width - 44) / 2
+                            ? (width - 32 - (columns - 1) * 12) / columns
                             : 160.0;
                         return CustomScrollView(
                           slivers: [
@@ -604,23 +609,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                   16,
                                   8,
                                   16,
-                                  24,
+                                  148,
                                 ),
                                 sliver: SliverList(
                                   delegate: SliverChildBuilderDelegate((
                                     context,
                                     index,
                                   ) {
-                                    final left = products[index * 2];
-                                    final rightIndex = index * 2 + 1;
-                                    final right = rightIndex < products.length
-                                        ? products[rightIndex]
-                                        : null;
-                                    final rowCount = (products.length / 2)
-                                        .ceil();
-                                    return BrowseProductPair(
-                                      left: left,
-                                      right: right,
+                                    final start = index * columns;
+                                    final rowProducts = products
+                                        .skip(start)
+                                        .take(columns)
+                                        .toList();
+                                    final rowCount =
+                                        (products.length / columns).ceil();
+                                    return BrowseProductRow(
+                                      products: rowProducts,
+                                      columns: columns,
                                       cardWidth: cardWidth,
                                       bottomGap: index == rowCount - 1 ? 0 : 14,
                                       onTap: (product) {
@@ -636,7 +641,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         );
                                       },
                                     );
-                                  }, childCount: (products.length / 2).ceil()),
+                                  }, childCount: (products.length / columns).ceil()),
                                 ),
                               ),
                           ],

@@ -180,12 +180,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   backgroundColor: const Color(0xFF1E293B),
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 168),
                     child: Column(
                       children: [
                         ProfilePhotoAvatar(
                           photoUrl: profileProvider.profile!.profilePhotoUrl,
                           fallbackText: profileProvider.profile!.name,
+                          size: 72,
                           onTap: profileProvider.isLoading ? null : _changePhoto,
                         ),
                       const SizedBox(height: 8),
@@ -194,6 +195,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           TextButton(
                             onPressed: profileProvider.isLoading ? null : _changePhoto,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                             child: Text(
                               (profileProvider.profile!.profilePhotoUrl ?? '').trim().isEmpty
                                   ? 'Upload photo'
@@ -203,6 +208,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if ((profileProvider.profile!.profilePhotoUrl ?? '').trim().isNotEmpty)
                             TextButton(
                               onPressed: profileProvider.isLoading ? null : _removePhoto,
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
                               child: const Text('Remove photo'),
                             ),
                         ],
@@ -226,7 +235,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: TextStyle(color: colors.textMuted, fontSize: 14),
                         ),
                       ],
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 12),
                       // Material (not DecoratedBox) so ListTile ink/splash paint correctly.
                       Material(
                         color: colors.surface,
@@ -287,10 +296,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
-                        height: 56,
+                        height: 48,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.redAccent,
@@ -322,6 +331,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildMenuItem(BuildContext context, {required IconData icon, required String title, required VoidCallback onTap}) {
     final colors = context.appColors;
     return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
       leading: Icon(icon, color: const Color(0xFF6C63FF)),
       title: Text(title, style: TextStyle(color: colors.textPrimary, fontSize: 16)),
       trailing: Icon(Icons.chevron_right, color: colors.textMuted),

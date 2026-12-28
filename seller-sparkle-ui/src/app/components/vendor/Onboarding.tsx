@@ -25,6 +25,7 @@ import { BankDetails, BusinessProfile, VendorDocument, VerificationStatus } from
 import { vendorOnboardingApi } from "@/app/services/vendorOnboardingApi";
 import { getUserFriendlyMessage } from "@/app/utils/errorMessages";
 import { retryOriginalOnImageError } from "@/app/helpers/utils";
+import { withUploadAccessToken } from "@/app/helpers/uploadAccess";
 import { AdminCommentHint } from "@/app/components/shared/AdminCommentHint";
 import { sanitizeAdminComment, buildVerificationSupportMessage } from "@/app/helpers/adminComment";
 import { OnboardingRejectedHelpBanner } from "@/app/components/shared/OnboardingRejectedHelpBanner";
@@ -1770,7 +1771,7 @@ const normalizeHostedFileUrl = (fileUrl: string): string => {
 
     const parsed = new URL(fileUrl, apiOrigin);
     if (parsed.pathname.startsWith("/uploads/")) {
-      return `${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+      return withUploadAccessToken(`${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`);
     }
 
     return parsed.toString();

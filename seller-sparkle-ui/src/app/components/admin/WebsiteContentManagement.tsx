@@ -9,10 +9,11 @@ import { FAQContentManager } from "./FAQContentManager";
 import { ContactContentManager } from "./ContactContentManager";
 import { HowItWorksContentManager } from "./HowItWorksContentManager";
 import { WebsiteSettingsManager } from "./WebsiteSettingsManager";
-import { Globe, FileText, Stethoscope, Layers, HelpCircle, PhoneCall, Settings as SettingsIcon, LayoutTemplate, Wrench } from "lucide-react";
+import { RentalCitiesManager } from "./RentalCitiesManager";
+import { Globe, FileText, Stethoscope, Layers, HelpCircle, PhoneCall, Settings as SettingsIcon, LayoutTemplate, Wrench, MapPin } from "lucide-react";
 
 interface WebsiteContentManagementProps {
-  initialTab?: "home" | "about" | "services" | "how-it-works" | "rent-or-buy" | "faq" | "contact" | "settings";
+  initialTab?: "home" | "about" | "services" | "how-it-works" | "rent-or-buy" | "cities" | "faq" | "contact" | "settings";
 }
 
 export default function WebsiteContentManagement({ initialTab = "home" }: WebsiteContentManagementProps) {
@@ -26,7 +27,7 @@ export default function WebsiteContentManagement({ initialTab = "home" }: Websit
     <div className="space-y-6 pb-12">
       <PageHeader
         title="Portal Content Management"
-        description="Manage public landing pages, hero banners, about statements, services, how it works steps, rent/buy options, FAQs, contact details, and portal settings."
+        description="Manage public landing pages, hero banners, about statements, services, how it works steps, rent/buy options, rental cities, FAQs, contact details, and portal settings."
         icon={LayoutTemplate}
       />
 
@@ -52,6 +53,10 @@ export default function WebsiteContentManagement({ initialTab = "home" }: Websit
             <TabsTrigger value="rent-or-buy" className="flex items-center justify-center sm:justify-start gap-1.5 px-2 py-2 text-xs sm:text-sm">
               <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span className="truncate">Rent or Buy</span>
+            </TabsTrigger>
+            <TabsTrigger value="cities" className="flex items-center justify-center sm:justify-start gap-1.5 px-2 py-2 text-xs sm:text-sm">
+              <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+              <span className="truncate">Cities</span>
             </TabsTrigger>
             <TabsTrigger value="faq" className="flex items-center justify-center sm:justify-start gap-1.5 px-2 py-2 text-xs sm:text-sm">
               <HelpCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
@@ -86,6 +91,10 @@ export default function WebsiteContentManagement({ initialTab = "home" }: Websit
 
         <TabsContent value="rent-or-buy" className="space-y-4">
           <RentVsBuyContentManager />
+        </TabsContent>
+
+        <TabsContent value="cities" className="space-y-4">
+          <RentalCitiesManager />
         </TabsContent>
 
         <TabsContent value="faq" className="space-y-4">

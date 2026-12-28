@@ -134,7 +134,12 @@
         }, 200);
       }
       window.addEventListener('flutter-first-frame', dismissBootSplash, { once: true });
-      window.setTimeout(dismissBootSplash, 12000);
+      window.setTimeout(function () {
+        var label = document.querySelector('#boot-splash span');
+        if (label && document.getElementById('boot-splash')) {
+          label.textContent = 'Still loading BlinksMed Vendor…';
+        }
+      }, 12000);
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>

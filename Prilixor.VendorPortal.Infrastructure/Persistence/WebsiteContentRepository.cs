@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Prilixor.VendorPortal.Application.Abstractions;
+using Prilixor.VendorPortal.Application.Admin.WebsiteContent;
 using Prilixor.VendorPortal.Domain.WebsiteContent;
 
 namespace Prilixor.VendorPortal.Infrastructure.Persistence;
@@ -594,6 +595,149 @@ public class WebsiteContentRepository(CommonPortalDbContext dbContext) : IWebsit
             existing.IsDeleted = true;
             await dbContext.SaveChangesAsync(ct);
         }
+    }
+
+    public async Task EnsureRentalCitiesAsync(CancellationToken ct = default)
+    {
+        var anyCity = await dbContext.Set<WebsiteRentalCity>().IgnoreQueryFilters().AnyAsync(ct);
+        if (!anyCity)
+        {
+            var order = 1;
+            foreach (var city in RentalCityDefaults.Cities)
+            {
+                dbContext.Set<WebsiteRentalCity>().Add(new WebsiteRentalCity
+                {
+                    Slug = city.Slug,
+                    Name = city.Name,
+                    Note = city.Note,
+                    SortOrder = order++,
+                    IsPublished = true
+                });
+            }
+        }
+
+        var settings = await dbContext.Set<WebsiteRentalSettings>().FirstOrDefaultAsync(ct);
+        if (settings is null)
+        {
+            dbContext.Set<WebsiteRentalSettings>().Add(new WebsiteRentalSettings { IsEnabled = true });
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    public async Task<RentalCitySnapshot?> TryGetRentalSnapshotAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var settings = await dbContext.Set<WebsiteRentalSettings>().AsNoTracking().FirstOrDefaultAsync(ct);
+            var cities = await dbContext.Set<WebsiteRentalCity>()
+                .AsNoTracking()
+                .Where(x => !x.IsDeleted)
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Name)
+                .ToListAsync(ct);
+            return new RentalCitySnapshot(settings?.IsEnabled ?? true, cities);
+        }
+        catch (Exception ex) when (IsMissingRentalSchema(ex))
+        {
+            return null;
+        }
+    }
+
+    public async Task SetRentalEnabledAsync(bool isEnabled, CancellationToken ct = default)
+    {
+        var existing = await dbContext.Set<WebsiteRentalSettings>().FirstOrDefaultAsync(ct);
+        if (existing is null)
+        {
+            dbContext.Set<WebsiteRentalSettings>().Add(new WebsiteRentalSettings { IsEnabled = isEnabled });
+        }
+        else
+        {
+            existing.IsEnabled = isEnabled;
+            existing.ModifiedOnUtc = DateTime.UtcNow;
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    public async Task<bool> RentalCitySlugExistsAsync(string slug, Guid exceptId, CancellationToken ct = default)
+    {
+        return await dbContext.Set<WebsiteRentalCity>()
+            .AnyAsync(x => x.Slug == slug && x.Id != exceptId, ct);
+    }
+
+    public async Task<WebsiteRentalCity> UpsertRentalCityAsync(WebsiteRentalCity city, CancellationToken ct = default)
+    {
+        var existing = await dbContext.Set<WebsiteRentalCity>().FirstOrDefaultAsync(x => x.Id == city.Id, ct);
+        if (existing is null)
+        {
+            if (city.SortOrder < 1)
+            {
+                var max = await dbContext.Set<WebsiteRentalCity>().MaxAsync(x => (int?)x.SortOrder, ct) ?? 0;
+                city.SortOrder = max + 1;
+            }
+
+            dbContext.Set<WebsiteRentalCity>().Add(city);
+            await dbContext.SaveChangesAsync(ct);
+            return city;
+        }
+
+        existing.Slug = city.Slug;
+        existing.Name = city.Name;
+        existing.Note = city.Note;
+        existing.IsPublished = city.IsPublished;
+        if (city.SortOrder > 0)
+            existing.SortOrder = city.SortOrder;
+        existing.ModifiedOnUtc = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync(ct);
+        return existing;
+    }
+
+    public async Task DeleteRentalCityAsync(Guid id, CancellationToken ct = default)
+    {
+        var existing = await dbContext.Set<WebsiteRentalCity>().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (existing is null)
+            return;
+
+        existing.IsDeleted = true;
+        existing.ModifiedOnUtc = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    public async Task MoveRentalCityAsync(Guid id, int direction, CancellationToken ct = default)
+    {
+        if (direction is not (-1 or 1))
+            return;
+
+        var cities = await dbContext.Set<WebsiteRentalCity>()
+            .Where(x => !x.IsDeleted)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Name)
+            .ToListAsync(ct);
+        var index = cities.FindIndex(x => x.Id == id);
+        var target = index + direction;
+        if (index < 0 || target < 0 || target >= cities.Count)
+            return;
+
+        (cities[index], cities[target]) = (cities[target], cities[index]);
+        for (var i = 0; i < cities.Count; i++)
+        {
+            cities[i].SortOrder = i + 1;
+            cities[i].ModifiedOnUtc = DateTime.UtcNow;
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private static bool IsMissingRentalSchema(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException pg && pg.SqlState is PostgresErrorCodes.UndefinedTable or PostgresErrorCodes.UndefinedColumn)
+                return true;
+        }
+
+        return false;
     }
 }
 

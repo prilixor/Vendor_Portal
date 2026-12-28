@@ -24,9 +24,13 @@ import ContactUs from "@/app/components/common/ContactUs";
 import DoctorPublicPage from "@/app/components/common/DoctorPublicPage";
 import LegalDocumentPage from "@/app/components/legal/LegalDocumentPage";
 import AboutPage from "@/app/components/landing/AboutPage";
+import CityRentalPage from "@/app/components/landing/CityRentalPage";
 import FAQPage from "@/app/components/landing/FAQPage";
 import ContactPage from "@/app/components/landing/ContactPage";
 import DeleteAccountPage from "@/app/components/legal/DeleteAccountPage";
+import { applyPageMeta, canonicalUrlFor, metaForPath } from "@/app/seo/pageMeta";
+import { rentalSeoFromContent } from "@/app/seo/rentalCities";
+import { usePublicWebsiteContent } from "@/app/hooks/usePublicWebsiteContent";
 
 import VendorDashboard from "@/app/components/vendor/Dashboard";
 import Onboarding from "@/app/components/vendor/Onboarding";
@@ -42,6 +46,8 @@ import VendorExpirations from "@/app/components/vendor/VendorExpirations";
 import Notifications from "@/app/components/vendor/Notifications";
 import Settings from "@/app/components/vendor/Settings";
 import { VendorOperationsGuard } from "@/app/components/vendor/VendorOperationsGuard";
+import { AdminPermissionRoute } from "@/app/guards/AdminPermissionRoute";
+import { ADMIN_PERMISSIONS } from "@/app/helpers/adminNav";
 
 import AdminDashboard from "@/app/components/admin/AdminDashboard";
 import Verification from "@/app/components/admin/Verification";
@@ -92,16 +98,17 @@ import CustomerExpirations from "@/app/components/customer/CustomerExpirations";
 
 const queryClient = new QueryClient();
 
-/** Keep the canonical on the page that is open. The HTML shell defaults to the homepage. */
+/** Title, description, and canonical for the open page. The HTML shell defaults to the homepage. */
 function CanonicalUrl() {
   const { pathname } = useLocation();
+  const { data } = usePublicWebsiteContent();
   useEffect(() => {
-    let path = pathname || "/";
-    if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
-    const url = `https://blinksmed.com${path || "/"}`;
+    const rental = rentalSeoFromContent(data);
+    const url = canonicalUrlFor(pathname, rental);
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
     document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
-  }, [pathname]);
+    applyPageMeta(metaForPath(pathname, rental));
+  }, [pathname, data]);
   return null;
 }
 
@@ -146,6 +153,8 @@ const App = () => (
             <Route path="/about" element={<AboutPage />} />
             <Route path="/faq" element={<FAQPage />} />
             <Route path="/faqs" element={<Navigate to="/faq" replace />} />
+            <Route path="/rent" element={<CityRentalPage />} />
+            <Route path="/rent/:citySlug" element={<CityRentalPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/contact-us" element={<ContactPage />} />
             <Route path="/dr/:code" element={<DoctorPublicPage />} />
@@ -170,47 +179,48 @@ const App = () => (
             </Route>
 
             <Route path="/admin" element={<AppShell variant="admin" />}>
-              <Route index element={<AdminDashboard />} />
-              <Route path="verification" element={<Verification />} />
-              <Route path="vendors" element={<Vendors />} />
-              <Route path="vendors/:vendorId" element={<VendorDetails />} />
-              <Route path="vendors/:vendorId/listings/:listingId" element={<VendorListingPricing />} />
-              <Route path="products" element={<ProductManagement />} />
-              <Route path="rental-setup" element={<AdminRentalSetup />} />
-              <Route path="discount-codes" element={<AdminDiscountCodes />} />
+              <Route index element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.dashboardView}><AdminDashboard /></AdminPermissionRoute>} />
+              <Route path="verification" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.vendorsVerify}><Verification /></AdminPermissionRoute>} />
+              <Route path="vendors" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.vendorsView}><Vendors /></AdminPermissionRoute>} />
+              <Route path="vendors/:vendorId" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.vendorsView}><VendorDetails /></AdminPermissionRoute>} />
+              <Route path="vendors/:vendorId/listings/:listingId" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.vendorsView}><VendorListingPricing /></AdminPermissionRoute>} />
+              <Route path="products" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><ProductManagement /></AdminPermissionRoute>} />
+              <Route path="rental-setup" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><AdminRentalSetup /></AdminPermissionRoute>} />
+              <Route path="discount-codes" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><AdminDiscountCodes /></AdminPermissionRoute>} />
               <Route path="rental-durations" element={<Navigate to="/admin/rental-setup" replace />} />
               <Route
                 path="rental-duration-icons"
                 element={<Navigate to="/admin/rental-setup?tab=icons" replace />}
               />
-              <Route path="chemicals" element={<ChemicalManagement />} />
-              <Route path="doctors" element={<AdminDoctors />} />
-              <Route path="hospitals" element={<AdminHospitals />} />
-              <Route path="admins" element={<Admins />} />
-              <Route path="roles" element={<AdminRoles />} />
-              <Route path="customers" element={<AdminCustomers />} />
-              <Route path="customers/:customerId" element={<AdminCustomerDetail />} />
-              <Route path="audit-logs" element={<AuditLogs />} />
-              <Route path="support" element={<SupportManagement />} />
-              <Route path="customer-chats" element={<AdminCustomerChats />} />
-              <Route path="orders" element={<AdminOrders />} />
-              <Route path="orders/:orderId" element={<AdminOrderDetail />} />
-              <Route path="expirations" element={<AdminExpirations />} />
-              <Route path="notifications" element={<AdminNotifications />} />
+              <Route path="chemicals" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><ChemicalManagement /></AdminPermissionRoute>} />
+              <Route path="doctors" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><AdminDoctors /></AdminPermissionRoute>} />
+              <Route path="hospitals" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><AdminHospitals /></AdminPermissionRoute>} />
+              <Route path="admins" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.adminsManage}><Admins /></AdminPermissionRoute>} />
+              <Route path="roles" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.rolesManage}><AdminRoles /></AdminPermissionRoute>} />
+              <Route path="customers" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.customersView}><AdminCustomers /></AdminPermissionRoute>} />
+              <Route path="customers/:customerId" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.customersView}><AdminCustomerDetail /></AdminPermissionRoute>} />
+              <Route path="audit-logs" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.auditView}><AuditLogs /></AdminPermissionRoute>} />
+              <Route path="support" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.supportManage}><SupportManagement /></AdminPermissionRoute>} />
+              <Route path="customer-chats" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.supportManage}><AdminCustomerChats /></AdminPermissionRoute>} />
+              <Route path="orders" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.ordersView}><AdminOrders /></AdminPermissionRoute>} />
+              <Route path="orders/:orderId" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.ordersView}><AdminOrderDetail /></AdminPermissionRoute>} />
+              <Route path="expirations" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.ordersView}><AdminExpirations /></AdminPermissionRoute>} />
+              <Route path="notifications" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.notificationsView}><AdminNotifications /></AdminPermissionRoute>} />
               <Route path="settings" element={<AdminSettings />} />
-              <Route path="sms-settings" element={<AdminSmsSettings />} />
-              <Route path="website-content" element={<WebsiteContentManagement />} />
-              <Route path="website-content/home" element={<WebsiteContentManagement initialTab="home" />} />
-              <Route path="website-content/about" element={<WebsiteContentManagement initialTab="about" />} />
-              <Route path="website-content/services" element={<WebsiteContentManagement initialTab="services" />} />
-              <Route path="website-content/how-it-works" element={<WebsiteContentManagement initialTab="how-it-works" />} />
-              <Route path="website-content/rent-or-buy" element={<WebsiteContentManagement initialTab="rent-or-buy" />} />
-              <Route path="website-content/faq" element={<WebsiteContentManagement initialTab="faq" />} />
-              <Route path="website-content/contact" element={<WebsiteContentManagement initialTab="contact" />} />
-              <Route path="website-content/legal" element={<LegalDocumentsManager />} />
-              <Route path="website-content/legal/acceptances" element={<LegalAcceptances />} />
-              <Route path="website-content/legal/:id" element={<LegalDocumentEditor />} />
-              <Route path="website-content/settings" element={<WebsiteContentManagement initialTab="settings" />} />
+              <Route path="sms-settings" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.adminsManage}><AdminSmsSettings /></AdminPermissionRoute>} />
+              <Route path="website-content" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement /></AdminPermissionRoute>} />
+              <Route path="website-content/home" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="home" /></AdminPermissionRoute>} />
+              <Route path="website-content/about" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="about" /></AdminPermissionRoute>} />
+              <Route path="website-content/services" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="services" /></AdminPermissionRoute>} />
+              <Route path="website-content/how-it-works" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="how-it-works" /></AdminPermissionRoute>} />
+              <Route path="website-content/rent-or-buy" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="rent-or-buy" /></AdminPermissionRoute>} />
+              <Route path="website-content/cities" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="cities" /></AdminPermissionRoute>} />
+              <Route path="website-content/faq" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="faq" /></AdminPermissionRoute>} />
+              <Route path="website-content/contact" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="contact" /></AdminPermissionRoute>} />
+              <Route path="website-content/legal" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><LegalDocumentsManager /></AdminPermissionRoute>} />
+              <Route path="website-content/legal/acceptances" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><LegalAcceptances /></AdminPermissionRoute>} />
+              <Route path="website-content/legal/:id" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><LegalDocumentEditor /></AdminPermissionRoute>} />
+              <Route path="website-content/settings" element={<AdminPermissionRoute permission={ADMIN_PERMISSIONS.catalogManage}><WebsiteContentManagement initialTab="settings" /></AdminPermissionRoute>} />
             </Route>
 
             <Route path="/payment/result" element={<PaymentResultPage />} />

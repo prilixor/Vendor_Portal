@@ -265,7 +265,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!user || user.role !== "admin") return false;
     if (user.adminRole === "super_admin") return true;
     const perms = user.permissions ?? [];
-    if (perms.length === 0) return true;
     return perms.includes(permission);
   };
 

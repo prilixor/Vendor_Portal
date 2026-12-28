@@ -39,6 +39,15 @@ internal sealed class UpsertVendorInventoryCommandHandler(IVendorOnboardingRepos
             return Result.Failure<VendorInventoryDto>(new Error("vendors.inventory.invalid_id", "Vendor/listing id must be a valid UUID.", ErrorCategory.Validation));
         }
 
+        if (InventoryQuantityRules.IsOutOfRange(request.TotalQuantity)
+            || InventoryQuantityRules.IsOutOfRange(request.AvailableQuantity)
+            || InventoryQuantityRules.IsOutOfRange(request.ReservedQuantity)
+            || InventoryQuantityRules.IsOutOfRange(request.RentedQuantity)
+            || InventoryQuantityRules.IsOutOfRange(request.BlockedQuantity))
+        {
+            return Result.Failure<VendorInventoryDto>(new Error("vendors.inventory.quantity_out_of_range", InventoryQuantityRules.RangeMessage, ErrorCategory.Validation));
+        }
+
         if (request.AvailableQuantity + request.ReservedQuantity + request.RentedQuantity + request.BlockedQuantity > request.TotalQuantity)
         {
             return Result.Failure<VendorInventoryDto>(new Error("vendors.inventory.invalid_totals", "Inventory bucket sum cannot exceed total quantity.", ErrorCategory.Validation));
@@ -48,6 +57,30 @@ internal sealed class UpsertVendorInventoryCommandHandler(IVendorOnboardingRepos
         if (listing is null)
         {
             return Result.Failure<VendorInventoryDto>(new Error("vendors.listing.not_found", "Vendor listing not found.", ErrorCategory.NotFound));
+        }
+
+        var reservedHold = await customerRepository.SumReservedOrderQuantityAsync(listingId, cancellationToken);
+        var rentedHold = await customerRepository.SumRentedOrderQuantityAsync(listingId, cancellationToken);
+        if (request.ReservedQuantity < reservedHold)
+        {
+            return Result.Failure<VendorInventoryDto>(new Error(
+                "vendors.inventory.reserved_below_holds",
+                $"Reserved quantity cannot be below {reservedHold} while orders are confirmed or in transit.",
+                ErrorCategory.Validation));
+        }
+        if (request.RentedQuantity < rentedHold)
+        {
+            return Result.Failure<VendorInventoryDto>(new Error(
+                "vendors.inventory.rented_below_holds",
+                $"Rented quantity cannot be below {rentedHold} while rentals are active.",
+                ErrorCategory.Validation));
+        }
+        if (request.TotalQuantity < reservedHold + rentedHold + request.BlockedQuantity)
+        {
+            return Result.Failure<VendorInventoryDto>(new Error(
+                "vendors.inventory.total_below_holds",
+                "Total quantity cannot be below units already reserved, rented, or blocked.",
+                ErrorCategory.Validation));
         }
 
         var entity = await repository.GetVendorInventoryByListingIdAsync(listingId, cancellationToken)
@@ -180,7 +213,8 @@ public sealed class AddVendorInventoryMovementCommandValidator : AbstractValidat
             .MaximumLength(40)
             .Must(x => AllowedMovementTypes.Contains(x.Trim().ToLowerInvariant()))
             .WithMessage("Movement type is invalid.");
-        RuleFor(x => x.Quantity).GreaterThan(0);
+        RuleFor(x => x.Quantity).GreaterThan(0).LessThanOrEqualTo(InventoryQuantityRules.MaxQuantity)
+            .WithMessage(InventoryQuantityRules.MovementRangeMessage);
     }
 }
 
@@ -204,6 +238,11 @@ internal sealed class AddVendorInventoryMovementCommandHandler(IVendorOnboarding
         if (inventory is null)
         {
             return Result.Failure<VendorInventoryMovementDto>(new Error("vendors.inventory.not_found", "Vendor inventory not found.", ErrorCategory.NotFound));
+        }
+
+        if (request.Quantity <= 0 || request.Quantity > InventoryQuantityRules.MaxQuantity)
+        {
+            return Result.Failure<VendorInventoryMovementDto>(new Error("vendors.inventory.quantity_out_of_range", InventoryQuantityRules.MovementRangeMessage, ErrorCategory.Validation));
         }
 
         Guid? referenceId = null;
@@ -418,6 +457,11 @@ internal sealed class UpsertVariantInventoryCommandHandler(IVendorOnboardingRepo
         {
             if (!Guid.TryParse(item.ProductVariantId, out var variantId))
                 continue;
+
+            if (InventoryQuantityRules.IsOutOfRange(item.TotalQuantity))
+            {
+                return Result.Failure<List<VendorVariantInventoryDto>>(new Error("vendors.inventory.quantity_out_of_range", InventoryQuantityRules.RangeMessage, ErrorCategory.Validation));
+            }
 
             var row = existing.FirstOrDefault(x => x.ProductVariantId == variantId);
             if (row is null)

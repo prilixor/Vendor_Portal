@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/sitemap.xml", "destination": "https://api.blinksmed.com/api/common/sitemap" },
     { "source": "/(.*)", "destination": "/" }
   ]
 }

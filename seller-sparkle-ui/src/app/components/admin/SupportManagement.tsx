@@ -37,6 +37,7 @@ import {
   DropdownMenuTrigger 
 } from "@/app/components/ui/dropdown-menu";
 import { supportApi, SupportTicketDto, SupportMessageDto } from "@/app/services/supportApi";
+import { withUploadAccessToken } from "@/app/helpers/uploadAccess";
 import { useAuth } from "@/app/guards/AuthContext";
 import { cn } from "@/app/helpers/utils";
 import { AdminProfileAvatar, vendorInitials } from "@/app/components/shared/AdminProfileAvatar";
@@ -538,11 +539,11 @@ export default function SupportManagement() {
                             const cleanUrl = url.split("?")[0];
                             const isImage = /\.(jpg|jpeg|png|gif|webp|svg|bmp)$/i.test(cleanUrl);
                             return isImage ? (
-                              <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block mt-2">
-                                <img src={url} alt="attachment" className="max-w-[250px] rounded-lg border border-border/50" />
+                              <a key={i} href={withUploadAccessToken(url)} target="_blank" rel="noopener noreferrer" className="block mt-2">
+                                <img src={withUploadAccessToken(url)} alt="attachment" className="max-w-[250px] rounded-lg border border-border/50" />
                               </a>
                             ) : (
-                              <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block mt-2 text-xs font-medium text-primary hover:opacity-80 flex items-center gap-1.5 no-underline">
+                              <a key={i} href={withUploadAccessToken(url)} target="_blank" rel="noopener noreferrer" className="block mt-2 text-xs font-medium text-primary hover:opacity-80 flex items-center gap-1.5 no-underline">
                                 <FileText className="h-3.5 w-3.5" />
                                 Download attachment
                               </a>

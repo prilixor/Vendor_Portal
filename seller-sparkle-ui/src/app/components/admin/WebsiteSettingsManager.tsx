@@ -21,6 +21,7 @@ import {
   Eye,
   EyeOff,
   Wrench,
+  MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageContentGate } from "@/app/components/shared/PageLoader";
@@ -37,6 +38,7 @@ export function WebsiteSettingsManager() {
   const [showRentVsBuySection, setShowRentVsBuySection] = useState(true);
   const [showFaqSection, setShowFaqSection] = useState(true);
   const [showContactSection, setShowContactSection] = useState(true);
+  const [showRentalCities, setShowRentalCities] = useState(true);
 
   const loadSettings = async () => {
     setLoading(true);
@@ -50,6 +52,7 @@ export function WebsiteSettingsManager() {
         setShowRentVsBuySection(full.settings.showRentVsBuySection ?? true);
         setShowFaqSection(full.settings.showFaqSection ?? true);
         setShowContactSection(full.settings.showContactSection ?? true);
+        setShowRentalCities(full.settings.showRentalCities ?? true);
       }
     } catch (err) {
       // Fallback
@@ -73,6 +76,7 @@ export function WebsiteSettingsManager() {
         showRentVsBuySection,
         showFaqSection,
         showContactSection,
+        showRentalCities,
       });
       await queryClient.invalidateQueries({ queryKey: ["publicWebsiteContent"] });
       toast.success("Portal settings saved successfully! Landing page updated.");
@@ -326,6 +330,33 @@ export function WebsiteSettingsManager() {
             <Switch
               checked={showContactSection}
               onCheckedChange={(val) => setShowContactSection(val)}
+            />
+          </div>
+
+          <div className="flex items-center justify-between p-3.5 rounded-lg border bg-card">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-md bg-primary/10 text-primary">
+                <MapPin className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-sm text-foreground">City rental pages</span>
+                  {showRentalCities ? (
+                    <Badge variant="outline" className="text-[11px] bg-emerald-50 text-emerald-700 border-emerald-200 gap-1 py-0 px-2">
+                      <Eye className="h-3 w-3" /> Visible
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-[11px] bg-muted text-muted-foreground gap-1 py-0 px-2">
+                      <EyeOff className="h-3 w-3" /> Hidden
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">Public /rent pages, footer city links, and sitemap entries.</p>
+              </div>
+            </div>
+            <Switch
+              checked={showRentalCities}
+              onCheckedChange={(val) => setShowRentalCities(val)}
             />
           </div>
         </CardContent>

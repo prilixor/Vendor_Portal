@@ -28,8 +28,10 @@ builder.Services.Configure<Prilixor.VendorPortal.Domain.Options.BootstrapSuperAd
 builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.BootstrapSuperAdminHostedService>();
 builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.CustomerExpirationReminderHostedService>();
 builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.LegalDocumentSeedHostedService>();
+builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.CustomerEmailNullableSchemaHostedService>();
 builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.ProfilePhotoSchemaHostedService>();
 builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.PreferredVendorSchemaHostedService>();
+builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.RentalCitiesSchemaHostedService>();
 builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.SequentialDispatchHostedService>();
 builder.Services.AddHostedService<Prilixor.VendorPortal.API.Services.UnpaidCheckoutExpiryHostedService>();
 
@@ -60,6 +62,26 @@ builder.Services
             ClockSkew = TimeSpan.FromMinutes(1),
             RoleClaimType = ClaimTypes.Role,
             NameClaimType = ClaimTypes.NameIdentifier,
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
+                    return Task.CompletedTask;
+
+                var path = context.Request.Path;
+                var isUploadRead = path.StartsWithSegments("/uploads")
+                    || path.StartsWithSegments("/api/uploads")
+                    || path.StartsWithSegments("/api/files/download")
+                    || path.StartsWithSegments("/api/vendors");
+                if (!isUploadRead) return Task.CompletedTask;
+
+                var token = context.Request.Query["access_token"].FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(token))
+                    context.Token = token;
+                return Task.CompletedTask;
+            }
         };
     });
 builder.Services.AddAuthorization(options =>
@@ -160,32 +182,36 @@ app.UseCors();
             builder.Environment.ContentRootPath);
     }
 
-    if (Directory.Exists(uploadsPath))
-    {
-        var uploadsProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsPath);
-        app.UseStaticFiles(new StaticFileOptions
-        {
-            FileProvider = uploadsProvider,
-            RequestPath = "/uploads"
-        });
-        app.UseStaticFiles(new StaticFileOptions
-        {
-            FileProvider = uploadsProvider,
-            RequestPath = "/api/uploads"
-        });
-    }
 }
 
 app.UseAuthentication()
     .UseAuthorization();
 
 app.UseMiddleware<ApiRateLimitMiddleware>();
+app.UseMiddleware<Prilixor.VendorPortal.API.Security.VendorRouteGuardMiddleware>();
+app.UseMiddleware<Prilixor.VendorPortal.API.Security.SensitiveUploadGuardMiddleware>();
 
 app.UseStaticFiles();
 app.UseStaticFiles(new StaticFileOptions
 {
     RequestPath = "/api"
 });
+
+var uploadsPathAfterAuth = Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "uploads");
+if (Directory.Exists(uploadsPathAfterAuth))
+{
+    var uploadsProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsPathAfterAuth);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = uploadsProvider,
+        RequestPath = "/uploads"
+    });
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = uploadsProvider,
+        RequestPath = "/api/uploads"
+    });
+}
 
 var uploadsVendorsPath = Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "uploads", "vendors");
 if (Directory.Exists(uploadsVendorsPath))
@@ -197,8 +223,13 @@ if (Directory.Exists(uploadsVendorsPath))
     });
 }
 
-app.MapPost("/api/files/upload", async (HttpRequest request, IVendorUploadStorageService storage, CancellationToken cancellationToken) =>
+app.MapPost("/api/files/upload", async (HttpContext http, HttpRequest request, IVendorUploadStorageService storage, CancellationToken cancellationToken) =>
 {
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return Results.Json(new { title = "auth.unauthorized", detail = "Sign-in is required to upload files.", status = 401 }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
     if (!request.HasFormContentType)
     {
         return Results.BadRequest(new { detail = "Request must be multipart/form-data." });
@@ -213,6 +244,21 @@ app.MapPost("/api/files/upload", async (HttpRequest request, IVendorUploadStorag
     var folderType = Enum.TryParse<VendorFileFolderType>(folderTypeStr, true, out var parsed) 
         ? parsed 
         : VendorFileFolderType.Documents;
+
+    if (http.User.IsInRole("vendor") || string.Equals(http.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value, "vendor", StringComparison.OrdinalIgnoreCase))
+    {
+        var tokenVendorId = http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrWhiteSpace(tokenVendorId))
+        {
+            return Results.Json(new { title = "auth.forbidden", detail = "Vendor sign-in is required.", status = 403 }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        vendorId = tokenVendorId;
+    }
+
+    if (!Prilixor.VendorPortal.API.Security.SensitiveUploadAccess.CanUpload(http, vendorId, folderType.ToString()))
+    {
+        return Results.Json(new { title = "auth.forbidden", detail = "You cannot upload files for this account.", status = 403 }, statusCode: StatusCodes.Status403Forbidden);
+    }
 
     if (file is null || file.Length == 0)
     {
@@ -254,6 +300,7 @@ app.MapPost("/api/files/upload", async (HttpRequest request, IVendorUploadStorag
 });
 
 app.MapGet("/api/files/download", async (
+    HttpContext http,
     HttpRequest request,
     IWebHostEnvironment environment,
     string url,
@@ -261,6 +308,20 @@ app.MapGet("/api/files/download", async (
 {
     if (string.IsNullOrWhiteSpace(url))
         return Results.BadRequest(new { detail = "File url is required." });
+
+    if (Prilixor.VendorPortal.API.Security.SensitiveUploadAccess.IsSensitivePath(url)
+        && !Prilixor.VendorPortal.API.Security.SensitiveUploadAccess.CanRead(http, url))
+    {
+        var authenticated = http.User.Identity?.IsAuthenticated == true;
+        return Results.Json(
+            new
+            {
+                title = authenticated ? "auth.forbidden" : "auth.unauthorized",
+                detail = authenticated ? "You do not have access to this file." : "Sign-in is required to open this file.",
+                status = authenticated ? 403 : 401
+            },
+            statusCode: authenticated ? StatusCodes.Status403Forbidden : StatusCodes.Status401Unauthorized);
+    }
 
     if (!Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out var parsed))
         return Results.BadRequest(new { detail = "Invalid file url." });
@@ -364,6 +425,22 @@ app.MapGet("/api/files/download", async (
 app.UseFastEndpoints(op =>
 {
     op.Endpoints.RoutePrefix = "api";
+    op.Errors.ResponseBuilder = (failures, ctx, statusCode) =>
+    {
+        var first = failures.FirstOrDefault()?.ErrorMessage ?? "The request is invalid.";
+        var detail = first.Contains("Int32", StringComparison.OrdinalIgnoreCase)
+            || first.Contains("out of bounds", StringComparison.OrdinalIgnoreCase)
+            ? "Quantity is too large. Enter a whole number up to 100,000."
+            : first;
+        return new
+        {
+            statusCode,
+            message = detail,
+            errors = failures
+                .GroupBy(f => f.PropertyName)
+                .ToDictionary(g => g.Key, g => g.Select(f => f.ErrorMessage).ToArray())
+        };
+    };
 }).UseSwaggerGen();
 
 app.MapSupportEndpoints();

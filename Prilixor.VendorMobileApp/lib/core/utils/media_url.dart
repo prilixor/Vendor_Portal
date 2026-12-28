@@ -10,6 +10,27 @@ import 'open_document_bytes_stub.dart'
 
 /// Resolves catalog/media URLs for Vendor mobile (same rules as Customer app).
 /// Relative `/api/...` paths use [ApiClient.baseUrl] (`https://api.blinksmed.com/api` in production).
+String withUploadAccessToken(String url) {
+  final lower = url.toLowerCase();
+  final sensitive = lower.contains('/documents/') ||
+      lower.contains('/support/') ||
+      lower.contains('/prescriptions/') ||
+      lower.contains('/product-documents/') ||
+      lower.contains('/order-images/');
+  if (!sensitive) return url;
+  final token = ApiClient().cachedAccessToken;
+  if (token == null || token.trim().isEmpty) return url;
+  try {
+    final uri = Uri.parse(url);
+    final params = Map<String, String>.from(uri.queryParameters);
+    params['access_token'] = token;
+    return uri.replace(queryParameters: params).toString();
+  } catch (_) {
+    final join = url.contains('?') ? '&' : '?';
+    return '$url${join}access_token=${Uri.encodeQueryComponent(token)}';
+  }
+}
+
 String? resolveMediaUrl(String? raw) {
   if (raw == null) return null;
   final url = raw.trim();

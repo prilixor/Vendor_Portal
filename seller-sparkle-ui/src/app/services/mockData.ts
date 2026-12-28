@@ -17,7 +17,7 @@ import {
 export const mockBusinessProfile: BusinessProfile = {
   businessName: "Acme Rentals Pvt Ltd",
   ownerName: "Priya Sharma",
-  phone: "+91 98765 43210",
+  phone: "+91 8511225390",
   gstNumber: "27AABCU9603R1ZX",
   addressLine1: "204, Business Hub, MG Road",
   addressLine2: "Near Metro Station",

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Prilixor.VendorPortal.Application.Support;
 using Prilixor.VendorPortal.Application.Abstractions;
 using Prilixor.VendorPortal.API.Extensions;
+using Prilixor.VendorPortal.API.Security;
 
 namespace Prilixor.VendorPortal.API.EndPoints.Support;
 
@@ -15,7 +16,6 @@ public static class SupportEndpoints
     {
         var group = app.MapGroup("api/support").WithTags("Support");
 
-        // Vendor Endpoints
         group.MapPost("tickets", CreateTicket)
             .WithName("CreateSupportTicket");
 
@@ -28,15 +28,12 @@ public static class SupportEndpoints
         group.MapPost("tickets/{ticketId}/messages", SendMessage)
             .WithName("SendSupportMessage");
 
-        // AI Chat Endpoint (vendor types a message, gets AI reply, ticket auto-created)
         group.MapPost("ai-chat", AiChat)
             .WithName("AiSupportChat");
 
-        // File Upload for Support Attachments
         group.MapPost("upload", UploadSupportFile)
             .WithName("UploadSupportAttachment");
 
-        // Admin Endpoints
         group.MapGet("admin/tickets", GetAllTickets)
             .WithName("GetAllSupportTickets");
 
@@ -54,42 +51,92 @@ public static class SupportEndpoints
     }
 
     private static async Task<IResult> CreateTicket(
+        HttpContext http,
         [FromBody] CreateSupportTicketRequest request,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var command = new CreateSupportTicketCommand(request.VendorId, request.Category, request.Subject, request.Message);
+        var denied = SupportAccess.RequireVendor(http, out var vendorId);
+        if (denied is not null) return denied;
+
+        var command = new CreateSupportTicketCommand(vendorId.ToString(), request.Category, request.Subject, request.Message);
         var result = await mediator.Send(command, cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToErrorResponse();
     }
 
     private static async Task<IResult> GetVendorTickets(
+        HttpContext http,
         string vendorId,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
+        if (!SupportAccess.IsAuthenticated(http))
+            return SupportAccess.Unauthorized();
+
+        if (SupportAccess.IsInRole(http, "vendor"))
+        {
+            var denied = SupportAccess.RequireVendor(http, out var tokenVendorId);
+            if (denied is not null) return denied;
+            if (!Guid.TryParse(vendorId, out var requested) || requested != tokenVendorId)
+                return SupportAccess.Forbidden("You can only access your own vendor account.");
+        }
+        else if (!SupportAccess.HasAdminPermission(http, Prilixor.VendorPortal.Application.Onboarding.AdminPermissions.SupportManage))
+        {
+            return SupportAccess.Forbidden("You can only access your own support tickets.");
+        }
+
         var query = new GetVendorSupportTicketsQuery(vendorId);
         var result = await mediator.Send(query, cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToErrorResponse();
     }
 
     private static async Task<IResult> GetTicketMessages(
+        HttpContext http,
         string ticketId,
         [FromServices] IMediator mediator,
+        [FromServices] IVendorOnboardingRepository vendors,
         CancellationToken cancellationToken,
         [FromQuery] bool markReadForAdmin = false)
     {
-        var query = new GetSupportTicketMessagesQuery(ticketId, markReadForAdmin);
+        var access = await SupportAccess.RequireTicketAccessAsync(http, vendors, ticketId, cancellationToken);
+        if (access.Error is not null) return access.Error;
+
+        var isSupportAdmin = SupportAccess.HasAdminPermission(http, Prilixor.VendorPortal.Application.Onboarding.AdminPermissions.SupportManage);
+        var query = new GetSupportTicketMessagesQuery(ticketId, markReadForAdmin && isSupportAdmin);
         var result = await mediator.Send(query, cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToErrorResponse();
     }
 
     private static async Task<IResult> SendMessage(
+        HttpContext http,
         string ticketId,
         [FromBody] SendSupportMessageRequest request,
         [FromServices] IMediator mediator,
+        [FromServices] IVendorOnboardingRepository vendors,
         CancellationToken cancellationToken)
     {
+        var access = await SupportAccess.RequireTicketAccessAsync(http, vendors, ticketId, cancellationToken);
+        if (access.Error is not null) return access.Error;
+
+        string senderId;
+        string senderType;
+        if (SupportAccess.IsInRole(http, "vendor") && SupportAccess.TryGetUserId(http, out var vendorId)
+            && access.Ticket!.VendorId == vendorId)
+        {
+            senderId = vendorId.ToString();
+            senderType = "Vendor";
+        }
+        else if (SupportAccess.HasAdminPermission(http, Prilixor.VendorPortal.Application.Onboarding.AdminPermissions.SupportManage)
+            && SupportAccess.TryGetUserId(http, out var adminId))
+        {
+            senderId = adminId.ToString();
+            senderType = "Admin";
+        }
+        else
+        {
+            return SupportAccess.Forbidden("You cannot send messages on this ticket.");
+        }
+
         string? attachmentUrls = null;
         if (request.AttachmentUrls is { Count: > 0 })
         {
@@ -98,8 +145,8 @@ public static class SupportEndpoints
 
         var command = new SendSupportMessageCommand(
             ticketId,
-            request.SenderId,
-            request.SenderType,
+            senderId,
+            senderType,
             request.Message,
             attachmentUrls);
         var result = await mediator.Send(command, cancellationToken);
@@ -107,21 +154,39 @@ public static class SupportEndpoints
     }
 
     private static async Task<IResult> AiChat(
+        HttpContext http,
         [FromBody] AiChatRequest request,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var command = new AiChatCommand(request.VendorId, request.Message, request.Category, request.Subject, request.ForceNewTicket, request.AttachmentUrls);
+        var denied = SupportAccess.RequireVendor(http, out var vendorId);
+        if (denied is not null) return denied;
+
+        var command = new AiChatCommand(vendorId.ToString(), request.Message, request.Category, request.Subject, request.ForceNewTicket, request.AttachmentUrls);
         var result = await mediator.Send(command, cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToErrorResponse();
     }
 
     private static async Task<IResult> UploadSupportFile(
+        HttpContext http,
         HttpRequest request,
         IVendorUploadStorageService storage,
         CancellationToken cancellationToken)
     {
-        // Reuse the file upload logic from Program.cs
+        string vendorId;
+        if (SupportAccess.IsInRole(http, "vendor"))
+        {
+            var denied = SupportAccess.RequireVendor(http, out var tokenVendorId);
+            if (denied is not null) return denied;
+            vendorId = tokenVendorId.ToString();
+        }
+        else
+        {
+            var denied = SupportAccess.RequireSupportAdmin(http, out _);
+            if (denied is not null) return denied;
+            vendorId = "common";
+        }
+
         if (!request.HasFormContentType)
         {
             return Results.BadRequest(new { detail = "Request must be multipart/form-data." });
@@ -129,7 +194,12 @@ public static class SupportEndpoints
 
         var form = await request.ReadFormAsync(cancellationToken);
         var file = form.Files["file"] ?? form.Files.FirstOrDefault();
-        var vendorId = (form["vendorId"].ToString() ?? "common").Trim();
+        if (SupportAccess.IsInRole(http, "admin"))
+        {
+            var requestedVendorId = (form["vendorId"].ToString() ?? string.Empty).Trim();
+            if (!string.IsNullOrWhiteSpace(requestedVendorId))
+                vendorId = requestedVendorId;
+        }
 
         if (file is null || file.Length == 0)
         {
@@ -158,15 +228,20 @@ public static class SupportEndpoints
     }
 
     private static async Task<IResult> GetAllTickets(
+        HttpContext http,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
+        var denied = SupportAccess.RequireSupportAdmin(http, out _);
+        if (denied is not null) return denied;
+
         var query = new GetAllSupportTicketsQuery();
         var result = await mediator.Send(query, cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToErrorResponse();
     }
 
     private static async Task<IResult> GetTicketSummaries(
+        HttpContext http,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken,
         [FromQuery] string? search = null,
@@ -175,6 +250,9 @@ public static class SupportEndpoints
         [FromQuery] int pageSize = 8,
         [FromQuery] bool unreadOnly = false)
     {
+        var denied = SupportAccess.RequireSupportAdmin(http, out _);
+        if (denied is not null) return denied;
+
         page = page < 1 ? 1 : page;
         pageSize = pageSize is < 1 or > 100 ? 8 : pageSize;
         var result = await mediator.Send(
@@ -184,10 +262,14 @@ public static class SupportEndpoints
     }
 
     private static async Task<IResult> GetAdminTicket(
+        HttpContext http,
         string ticketId,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
+        var denied = SupportAccess.RequireSupportAdmin(http, out _);
+        if (denied is not null) return denied;
+
         if (!Guid.TryParse(ticketId, out var id))
             return Results.BadRequest(new { detail = "Invalid ticket id." });
 
@@ -196,20 +278,28 @@ public static class SupportEndpoints
     }
 
     private static async Task<IResult> GetAdminUnreadCount(
+        HttpContext http,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
+        var denied = SupportAccess.RequireSupportAdmin(http, out _);
+        if (denied is not null) return denied;
+
         var result = await mediator.Send(new GetAdminSupportUnreadCountQuery(), cancellationToken);
         return result.IsSuccess ? Results.Ok(new { count = result.Value }) : result.ToErrorResponse();
     }
 
     private static async Task<IResult> UpdateTicketStatus(
+        HttpContext http,
         string ticketId,
         [FromBody] UpdateTicketStatusRequest request,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var command = new UpdateSupportTicketStatusCommand(ticketId, request.Status, request.AdminId);
+        var denied = SupportAccess.RequireSupportAdmin(http, out var adminId);
+        if (denied is not null) return denied;
+
+        var command = new UpdateSupportTicketStatusCommand(ticketId, request.Status, adminId.ToString());
         var result = await mediator.Send(command, cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToErrorResponse();
     }

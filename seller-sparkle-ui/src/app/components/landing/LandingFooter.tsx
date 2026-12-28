@@ -1,8 +1,14 @@
 import { Link } from "react-router-dom";
 import { MessageCircle, Phone, Mail } from "lucide-react";
 import { LegalFooterStack } from "@/app/components/legal/LegalFooterStack";
+import { RENTAL_CITIES, rentalSeoFromContent } from "@/app/seo/rentalCities";
+import { usePublicWebsiteContent } from "@/app/hooks/usePublicWebsiteContent";
 
 export const LandingFooter = () => {
+  const { data } = usePublicWebsiteContent();
+  const seo = rentalSeoFromContent(data);
+  const cities = seo?.cities ?? RENTAL_CITIES;
+  const showCities = (seo?.enabled ?? true) && cities.length > 0;
   const handleEmailClick = (email: string, e: React.MouseEvent) => {
     e.preventDefault();
     window.location.href = `mailto:${email}`;
@@ -13,7 +19,7 @@ export const LandingFooter = () => {
 
   return (
     <footer className="site-footer">
-      <div className="footer-grid">
+      <div className={showCities ? "footer-grid" : "footer-grid footer-grid--no-cities"}>
         <div className="footer-col">
           <h5>Company</h5>
           <Link to="/about">About</Link>
@@ -26,6 +32,16 @@ export const LandingFooter = () => {
           <a href="/#services">Laboratory Chemicals</a>
           <a href="/#rent-or-buy">Rent vs Buy</a>
         </div>
+        {showCities ? (
+          <div className="footer-col">
+            <h5>Cities</h5>
+            {cities.map((city) => (
+              <Link key={city.slug} to={`/rent/${city.slug}`}>
+                {city.name}
+              </Link>
+            ))}
+          </div>
+        ) : null}
         <div className="footer-col">
           <h5>Support</h5>
           <Link to="/faq">FAQs</Link>

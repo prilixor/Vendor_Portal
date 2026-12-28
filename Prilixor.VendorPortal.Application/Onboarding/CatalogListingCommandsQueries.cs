@@ -789,6 +789,11 @@ internal sealed class UpsertVendorProductListingCommandHandler(
             return Result.Failure<VendorProductListingDto>(new Error("vendors.account_pending", "Cannot create listings while account is pending approval.", ErrorCategory.Validation));
         }
 
+        if (InventoryQuantityRules.IsOutOfRange(request.AvailableQuantity))
+        {
+            return Result.Failure<VendorProductListingDto>(new Error("vendors.listing.quantity_out_of_range", InventoryQuantityRules.RangeMessage, ErrorCategory.Validation));
+        }
+
         var product = await repository.GetProductByIdAsync(productId, cancellationToken);
         if (product is null)
         {

@@ -9,6 +9,7 @@ import '../../core/utils/debouncer.dart';
 import '../../shared/widgets/brand_page_loader.dart';
 import 'order_detail_screen.dart';
 import 'order_group_utils.dart';
+import '../../shared/widgets/vendor_operations_lock.dart';
 
 /// Vendor Web parity — expirations grouped by order, latest window filters.
 class ExpirationsScreen extends StatefulWidget {
@@ -101,7 +102,8 @@ class _ExpirationsScreenState extends State<ExpirationsScreen> {
     final keys = groups.keys.toList()..sort();
     final hasSearch = _searchQuery.trim().isNotEmpty;
 
-    return Scaffold(
+    return VendorOperationsLock(
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Expirations'),
         actions: [
@@ -308,6 +310,7 @@ class _ExpirationsScreenState extends State<ExpirationsScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

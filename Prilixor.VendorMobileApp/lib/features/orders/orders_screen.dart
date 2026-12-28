@@ -9,6 +9,7 @@ import 'expirations_screen.dart';
 import 'order_detail_screen.dart';
 import 'order_group_utils.dart';
 import 'placed_order_range.dart';
+import '../../shared/widgets/vendor_operations_lock.dart';
 
 /// Orders list — grouped by base order ID (Vendor Web parity).
 class OrdersScreen extends StatefulWidget {
@@ -412,7 +413,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ? provider.orderTotalCount
         : provider.orders.length;
 
-    return RefreshIndicator(
+    return VendorOperationsLock(
+      child: RefreshIndicator(
       color: AppTheme.accent,
       onRefresh: () => _load(),
       child: NotificationListener<ScrollNotification>(
@@ -488,6 +490,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ],
       ),
       ),
+    ),
     );
   }
 }

@@ -68,6 +68,7 @@
 
   h2.display,
   .display,
+  .page-banner h1,
   .page-banner h2 {
     font-size: clamp(28px, 2.1vw, 40px);
   }
@@ -726,6 +727,7 @@ h1.display-head .accent {
   background: linear-gradient(180deg, var(--cream) 0%, #eef1f8 100%);
 }
 
+.page-banner h1,
 .page-banner h2 {
   font-family: inherit;
   font-size: clamp(24px, 2.8vw, 34px);
@@ -736,6 +738,7 @@ h1.display-head .accent {
   margin: 0;
 }
 
+.page-banner h1 .accent,
 .page-banner h2 .accent {
   color: var(--teal-mid);
   font-style: italic;
@@ -759,6 +762,7 @@ h1.display-head .accent {
   flex-wrap: wrap;
 }
 
+.services-head h2,
 .services-head h3 {
   font-family: inherit;
   font-size: clamp(22px, 2.3vw, 28px);
@@ -841,6 +845,7 @@ h1.display-head .accent {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
+.service-card h3,
 .service-card h4 {
   font-size: 15.5px;
   font-weight: 650;
@@ -1916,17 +1921,28 @@ h1.display-head .accent {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 0.8fr 1.3fr;
+  grid-template-columns: 1fr 1fr 1fr 1fr 0.8fr 1.35fr;
   gap: 24px;
   max-width: var(--page-max);
   margin: 0 auto;
   padding: 0 var(--page-gutter) 36px;
 }
 
+/* Cities is optional. Keep Portal narrow and Contact wide when that column is hidden. */
+@media (min-width: 901px) {
+  .footer-grid.footer-grid--no-cities {
+    grid-template-columns: 1fr 1fr 1fr 0.8fr 1.35fr;
+  }
+}
+
 @media (max-width: 900px) {
   .footer-grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 28px;
+  }
+
+  .footer-grid.footer-grid--no-cities .footer-col:last-child {
+    grid-column: 1 / -1;
   }
 }
 

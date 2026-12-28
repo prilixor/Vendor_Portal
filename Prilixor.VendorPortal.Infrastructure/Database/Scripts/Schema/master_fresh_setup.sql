@@ -115,6 +115,7 @@ CREATE DATABASE customer_portal_db;
 
 -- 9) Website Content Management
 \i './Prilixor.VendorPortal.Infrastructure/Database/Scripts/Migrations/068_website_content_management.sql'
+\i './Prilixor.VendorPortal.Infrastructure/Database/Scripts/Migrations/098_website_rental_cities.sql'
 
 -- 10) Platform legal documents CMS (tables + screenshot default placements)
 \i './Prilixor.VendorPortal.Infrastructure/Database/Scripts/Migrations/076_legal_documents.sql'

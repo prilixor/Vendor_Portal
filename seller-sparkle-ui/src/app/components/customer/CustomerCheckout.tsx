@@ -93,6 +93,10 @@ const CustomerCheckout = () => {
   );
 
   const addPrescriptionFiles = (listingId: string, incoming: FileList | File[]) => {
+    if (!acceptedPrescriptionLegal) {
+      toast.error("Please agree to the Privacy Policy before uploading a prescription.");
+      return;
+    }
     const next = Array.from(incoming).filter((f) => f.size <= 5 * 1024 * 1024);
     if (next.length === 0) return;
     setPrescriptionFiles((prev) => {
@@ -549,6 +553,21 @@ const CustomerCheckout = () => {
                   </p>
                 </div>
               </div>
+              <div className="space-y-2 border-b border-border/60 px-5 py-4">
+                <LegalAgreeCheckbox
+                  surface="customer_web"
+                  screen="prescription"
+                  agreed={acceptedPrescriptionLegal}
+                  onAgreedChange={setAcceptedPrescriptionLegal}
+                  prefix="I consent to the"
+                  id="checkout-prescription-terms"
+                />
+                {!acceptedPrescriptionLegal ? (
+                  <p className="text-xs text-muted-foreground">
+                    Agree to the Privacy Policy before a prescription can be uploaded.
+                  </p>
+                ) : null}
+              </div>
               <div className="divide-y divide-border/60">
                 {lines.map((l) => {
                   if (!l.prescriptionRequired) return null;
@@ -582,26 +601,32 @@ const CustomerCheckout = () => {
                         )}
                         {files.length < 3 && (
                           <div className="flex flex-wrap gap-2">
-                            <label className="inline-flex">
-                              <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp"
-                                className="sr-only"
-                                multiple
-                                onChange={(e) => {
-                                  if (e.target.files?.length) addPrescriptionFiles(l.listingId, e.target.files);
-                                  e.target.value = "";
-                                }}
-                              />
-                              <Button type="button" variant="outline" size="sm" className="h-8" asChild>
-                                <span>
-                                  <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                  {files.length > 0 ? "Add another file" : "Upload prescription"}
-                                </span>
-                              </Button>
-                            </label>
+                            <input
+                              id={`checkout-rx-${l.listingId}`}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp"
+                              className="sr-only"
+                              multiple
+                              disabled={!acceptedPrescriptionLegal}
+                              onChange={(e) => {
+                                if (e.target.files?.length) addPrescriptionFiles(l.listingId, e.target.files);
+                                e.target.value = "";
+                              }}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8"
+                              disabled={!acceptedPrescriptionLegal}
+                              onClick={() => document.getElementById(`checkout-rx-${l.listingId}`)?.click()}
+                            >
+                              <Plus className="mr-1.5 h-3.5 w-3.5" />
+                              {files.length > 0 ? "Add another file" : "Upload prescription"}
+                            </Button>
                             <TakePhotoButton
                               className="h-8"
+                              disabled={!acceptedPrescriptionLegal}
                               onFile={(file) => addPrescriptionFiles(l.listingId, [file])}
                             />
                           </div>

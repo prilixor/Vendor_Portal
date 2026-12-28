@@ -260,4 +260,26 @@ public class WebsiteHowItWorksStep : AuditableEntity<Guid>, ISoftDelete
     public Guid? DeletedBy { get; set; }
 }
 
+public class WebsiteRentalSettings : AuditableEntity<Guid>, ISoftDelete
+{
+    public bool IsEnabled { get; set; } = true;
+
+    public bool IsDeleted { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public Guid? DeletedBy { get; set; }
+}
+
+public class WebsiteRentalCity : AuditableEntity<Guid>, ISoftDelete
+{
+    public string Slug { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Note { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public bool IsPublished { get; set; } = true;
+
+    public bool IsDeleted { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public Guid? DeletedBy { get; set; }
+}
+
 

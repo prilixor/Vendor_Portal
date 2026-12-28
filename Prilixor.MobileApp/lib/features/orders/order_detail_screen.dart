@@ -746,6 +746,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> with WidgetsBindi
     final rxFiles = rxReady ? provider.prescriptionFiles : const <PrescriptionFileModel>[];
     final rxConsentLocked = _rxUploading || _rxConsentHeld || rxFiles.isNotEmpty;
     final rxConsentAgreed = rxConsentLocked || _acceptedRxLegal;
+    final canAddPrescription =
+        order.prescriptionRequired && _canUploadPrescription(order.status);
     final groupTotal = _ordersInGroup.fold<double>(0, (sum, o) => sum + o.totalAmount);
     final groupDeposit = _ordersInGroup.fold<double>(0, (sum, o) => sum + o.depositAmount);
     var refundReceived = 0.0;
@@ -1209,16 +1211,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> with WidgetsBindi
                           ),
                         ),
 
-                      if (rxFiles.isNotEmpty ||
-                          _canUploadPrescription(order.status)) ...[
+                      if (rxFiles.isNotEmpty || canAddPrescription) ...[
                         const SizedBox(height: _sectionGap),
                         _OrderPrescriptionCard(
                           files: rxFiles,
                           canEdit: _canUploadPrescription(order.status),
+                          canAdd: canAddPrescription,
                           loading: !rxReady || provider.prescriptionLoading,
                           pendingFileName: _pendingRxFile?.name,
                           needsConsent: rxReady &&
-                              _canUploadPrescription(order.status) &&
+                              canAddPrescription &&
                               (rxFiles.length < 3 || rxConsentLocked),
                           acceptedLegal: rxConsentAgreed,
                           consentLocked: rxConsentLocked,
@@ -1885,6 +1887,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> with WidgetsBindi
   Future<void> _uploadPrescription(OrderDetailProvider provider) async {
     final order = _orderForDetails(provider);
     if (order == null || _rxUploading) return;
+    if (!order.prescriptionRequired) return;
     final ready = provider.prescriptionsReadyFor(order.id);
     final locked = _rxConsentHeld || (ready && provider.prescriptionFiles.isNotEmpty);
     if (!locked && !_acceptedRxLegal) {
@@ -3007,6 +3010,7 @@ Color _orderActionColor(BuildContext context) {
 class _OrderPrescriptionCard extends StatelessWidget {
   final List<PrescriptionFileModel> files;
   final bool canEdit;
+  final bool canAdd;
   final bool loading;
   final String? pendingFileName;
   final bool needsConsent;
@@ -3020,6 +3024,7 @@ class _OrderPrescriptionCard extends StatelessWidget {
   const _OrderPrescriptionCard({
     required this.files,
     required this.canEdit,
+    this.canAdd = false,
     required this.loading,
     this.pendingFileName,
     required this.needsConsent,
@@ -3155,7 +3160,7 @@ class _OrderPrescriptionCard extends StatelessWidget {
               ),
             ),
           ],
-          if (needsConsent && canEdit) ...[
+          if (needsConsent && canAdd) ...[
             const SizedBox(height: 8),
             LegalAgreeCheckbox(
               screen: 'prescription',
@@ -3173,7 +3178,7 @@ class _OrderPrescriptionCard extends StatelessWidget {
               ),
             ],
           ],
-          if (canEdit && !loading && files.length < 3 && pendingFileName == null)
+          if (canAdd && !loading && files.length < 3 && pendingFileName == null)
             TextButton(
               onPressed: consentLocked || acceptedLegal ? onUpload : null,
               child: Row(

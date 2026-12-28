@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/utils/debouncer.dart';
 import 'order_detail_screen.dart';
 import 'order_group_utils.dart';
+import '../../shared/widgets/vendor_operations_lock.dart';
 
 /// Order Requests — grouped by base order number like Vendor Web.
 class OrderRequestsScreen extends StatefulWidget {
@@ -327,7 +328,8 @@ class _OrderRequestsScreenState extends State<OrderRequestsScreen> {
     final totalOffers = provider.offerTypeCounts['all'] ??
         provider.pendingOfferCount;
 
-    return RefreshIndicator(
+    return VendorOperationsLock(
+      child: RefreshIndicator(
       color: AppTheme.accent,
       onRefresh: () => _load(),
       child: NotificationListener<ScrollNotification>(
@@ -447,6 +449,7 @@ class _OrderRequestsScreenState extends State<OrderRequestsScreen> {
         ],
       ),
       ),
+    ),
     );
   }
 }

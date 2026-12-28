@@ -14,7 +14,8 @@ export const ContactSection = ({ data }: ContactSectionProps) => {
   const heroAccent = data?.heroAccent || "help.";
   const heroSub = data?.heroSub || "Reach our team directly. We respond quickly to every enquiry.";
 
-  const phone = data?.phone || "+91 8511225390";
+  const rawPhone = data?.phone || "+91 8511225390";
+  const phone = /98765\s*43210|9876543210/.test(rawPhone) ? "+91 8511225390" : rawPhone;
   const businessEmail = "info@blinksmed.com";
   const supportEmail = "support@blinksmed.in";
   const operatingHours = data?.operatingHours || "Mon – Sat, 8:00 AM – 8:00 PM IST";

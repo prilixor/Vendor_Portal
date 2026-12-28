@@ -260,22 +260,19 @@ export const AppShell = ({ variant }: AppShellProps) => {
   useMobileNavLock(variant === "admin" && mobileSidebarOpen, closeMobileSidebar);
 
   useEffect(() => {
-
-    if (variant === "admin") {
-
-      document.title = "Admin Portal — BlinksMed";
-
-    } else if (variant === "customer") {
-
-      document.title = "Customer Portal — BlinksMed";
-
-    } else {
-
-      document.title = "Vendor Portal — BlinksMed";
-
+    const path = location.pathname;
+    if (variant === "customer" && (path === "/customer/shop" || path.startsWith("/customer/shop/"))) {
+      return;
     }
 
-  }, [variant]);
+    if (variant === "admin") {
+      document.title = "Admin Portal — BlinksMed";
+    } else if (variant === "customer") {
+      document.title = "Customer Portal — BlinksMed";
+    } else {
+      document.title = "Vendor Portal — BlinksMed";
+    }
+  }, [variant, location.pathname]);
 
 
 
@@ -362,7 +359,7 @@ export const AppShell = ({ variant }: AppShellProps) => {
 
     variant === "admin"
 
-      ? getAdminNav(unreadAdminCount, user?.permissions, customerChatUnread, vendorSupportUnread)
+      ? getAdminNav(unreadAdminCount, user?.permissions, customerChatUnread, vendorSupportUnread, user?.adminRole)
 
       : variant === "customer"
 

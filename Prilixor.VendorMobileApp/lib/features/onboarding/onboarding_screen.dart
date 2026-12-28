@@ -17,6 +17,7 @@ import '../../core/providers/vendor_profile_provider.dart';
 import '../../core/theme.dart';
 import '../../core/utils/device_location.dart';
 import '../../core/utils/indian_mobile_phone.dart';
+import '../../core/utils/indian_onboarding_fields.dart';
 import '../../core/utils/multipart_file_util.dart';
 import '../../core/utils/vendor_photo_picker.dart';
 import '../../core/utils/place_search.dart';
@@ -459,6 +460,22 @@ class _ProfileTabState extends State<_ProfileTab> with AutomaticKeepAliveClientM
       setState(() => _phoneError = phoneErr);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(phoneErr), backgroundColor: Colors.redAccent),
+      );
+      return;
+    }
+
+    final gstErr = IndianOnboardingFields.gstinError(_gstController.text);
+    if (gstErr != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(gstErr), backgroundColor: Colors.redAccent),
+      );
+      return;
+    }
+
+    final postalErr = IndianOnboardingFields.postalError(_postalController.text);
+    if (postalErr != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(postalErr), backgroundColor: Colors.redAccent),
       );
       return;
     }
@@ -1305,6 +1322,20 @@ class _BankTabState extends State<_BankTab> with AutomaticKeepAliveClientMixin {
   }
 
   Future<void> _save() async {
+    final ifscErr = IndianOnboardingFields.ifscError(_ifscController.text);
+    if (ifscErr != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ifscErr), backgroundColor: Colors.redAccent),
+      );
+      return;
+    }
+    final accountErr = IndianOnboardingFields.accountError(_accountController.text);
+    if (accountErr != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(accountErr), backgroundColor: Colors.redAccent),
+      );
+      return;
+    }
     if (_accountController.text.trim() != _confirmController.text.trim()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

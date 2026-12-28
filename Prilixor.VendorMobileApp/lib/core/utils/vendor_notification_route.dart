@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../features/inventory/inventory_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
@@ -7,7 +8,10 @@ import '../../features/orders/order_requests_screen.dart';
 import '../../features/orders/orders_screen.dart';
 import '../../features/products/products_screen.dart';
 import '../../features/support/support_chat_screen.dart';
+import '../api/api_client.dart';
+import '../auth/auth_provider.dart';
 import '../models/vendor_notification_model.dart';
+import 'paged_json.dart';
 import 'vendor_notification_utils.dart';
 
 /// Mobile destinations aligned with Vendor Web [getVendorRoute].
@@ -181,7 +185,7 @@ VendorNotificationRoute? resolveVendorNotificationRouteFor(VendorNotification n)
     title: n.title,
     orderIdFromMessage: (n.relatedOrderId != null && n.relatedOrderId!.isNotEmpty)
         ? n.relatedOrderId
-        : extractOrderIdFromMessage(n.message),
+        : extractOrderIdFromMessage('${n.title} ${n.message}'),
     supportTicketNumber: extractSupportTicketNumber(n.message),
   );
 }
@@ -266,10 +270,61 @@ void navigateVendorNotificationRoute(
   }
 }
 
-void navigateForVendorNotification(BuildContext context, VendorNotification n) {
-  final route = resolveVendorNotificationRouteFor(n);
+Future<void> navigateForVendorNotification(
+  BuildContext context,
+  VendorNotification n,
+) async {
+  var route = resolveVendorNotificationRouteFor(n);
   if (route == null) return;
+  final missingOrderId = route.orderId == null || route.orderId!.isEmpty;
+  if (missingOrderId &&
+      route.destination == VendorNotificationDestination.orders) {
+    final orderNumber = extractOrderNumberFromText('${n.title} ${n.message}');
+    final resolved = orderNumber == null
+        ? null
+        : await _lookupVendorOrderId(context, orderNumber);
+    if (resolved != null) {
+      route = VendorNotificationRoute(
+        destination: VendorNotificationDestination.orderDetail,
+        orderId: resolved,
+      );
+    }
+  }
+  if (!context.mounted) return;
   navigateVendorNotificationRoute(context, route);
+}
+
+Future<String?> _lookupVendorOrderId(
+  BuildContext context,
+  String orderNumber,
+) async {
+  final vendorId = Provider.of<AuthProvider>(context, listen: false).vendorId;
+  if (vendorId == null || vendorId.isEmpty) return null;
+  try {
+    final response = await ApiClient().dio.get(
+      '/vendors/$vendorId/orders/summaries',
+      queryParameters: {
+        'search': orderNumber,
+        'page': 1,
+        'pageSize': 8,
+      },
+    );
+    if (response.statusCode != 200) return null;
+    final body = asJsonMap(response.data);
+    final rows = asJsonList(body?['items'] ?? response.data);
+    for (final row in rows.whereType<Map>()) {
+      final map = Map<String, dynamic>.from(row);
+      final number = map['orderNumber']?.toString() ?? '';
+      if (number.toUpperCase() == orderNumber.toUpperCase() ||
+          number.toUpperCase().startsWith(orderNumber.toUpperCase())) {
+        final id = (map['id'] ?? map['orderId'])?.toString();
+        if (id != null && id.isNotEmpty) return id;
+      }
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
 }
 
 class _OrderRequestsHost extends StatelessWidget {

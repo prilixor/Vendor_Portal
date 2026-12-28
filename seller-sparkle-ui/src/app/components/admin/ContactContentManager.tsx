@@ -102,7 +102,7 @@ export function ContactContentManager() {
     setHeroTitle("We are here to");
     setHeroAccent("help.");
     setHeroSub("Reach our team directly. We respond quickly to every enquiry.");
-    setPhone("9876543210");
+    setPhone("8511225390");
     setEmail("hello@blinksmed.com");
     setOperatingHours("Mon – Sat, 8:00 AM – 8:00 PM IST");
     setInstitutionalNote(

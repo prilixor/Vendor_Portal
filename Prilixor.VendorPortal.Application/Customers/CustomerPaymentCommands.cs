@@ -89,15 +89,11 @@ internal sealed class CreateCustomerCheckoutCommandHandler(
         var failed = placeResult.Value.FailedLines;
         if (placed.Count == 0)
         {
-            return Result.Success(new CustomerCheckoutDto(
-                Guid.Empty,
-                razorpay.KeyId,
-                null,
-                0,
-                "INR",
-                null,
-                placed,
-                failed));
+            var first = failed.FirstOrDefault();
+            return Result.Failure<CustomerCheckoutDto>(new Error(
+                first?.ReasonCode ?? "customers.checkout_failed",
+                first?.Message ?? "No items could be checked out.",
+                ErrorCategory.Validation));
         }
 
         var amount = placed.Sum(o => o.TotalAmount);

@@ -35,7 +35,14 @@ public sealed class UpsertVendorProfileCommandValidator : AbstractValidator<Upse
         RuleFor(x => x.AddressLine1).NotEmpty().MaximumLength(255);
         RuleFor(x => x.City).NotEmpty().MaximumLength(100);
         RuleFor(x => x.State).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.PostalCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.PostalCode)
+            .NotEmpty()
+            .MaximumLength(20)
+            .Must(IndianPostalCode.IsValid)
+            .WithMessage(IndianPostalCode.InvalidMessage);
+        RuleFor(x => x.GstNumber)
+            .Must(IndianGstin.IsValidOrBlank)
+            .WithMessage(IndianGstin.InvalidMessage);
     }
 }
 
@@ -90,15 +97,36 @@ internal sealed class UpsertVendorProfileCommandHandler(
             await repository.UpdateVendorAsync(vendor, cancellationToken);
         }
 
+        if (!IndianPostalCode.TryNormalize(request.PostalCode, out var postalCode))
+        {
+            return Result.Failure<VendorProfileDto>(new Error(
+                "vendors.invalid_postal_code",
+                IndianPostalCode.InvalidMessage,
+                ErrorCategory.Validation));
+        }
+
+        string? gstNumber = null;
+        if (!IndianGstin.IsBlank(request.GstNumber))
+        {
+            if (!IndianGstin.TryNormalize(request.GstNumber, out var normalizedGstin))
+            {
+                return Result.Failure<VendorProfileDto>(new Error(
+                    "vendors.invalid_gstin",
+                    IndianGstin.InvalidMessage,
+                    ErrorCategory.Validation));
+            }
+            gstNumber = normalizedGstin;
+        }
+
         profile.BusinessName = request.BusinessName;
         profile.OwnerName = request.OwnerName;
         profile.SupportPhone = normalizedPhone;
-        profile.GstNumber = request.GstNumber;
+        profile.GstNumber = gstNumber;
         profile.AddressLine1 = request.AddressLine1;
         profile.AddressLine2 = request.AddressLine2;
         profile.City = request.City;
         profile.State = request.State;
-        profile.PostalCode = request.PostalCode;
+        profile.PostalCode = postalCode;
         profile.Latitude = request.Latitude;
         profile.Longitude = request.Longitude;
 

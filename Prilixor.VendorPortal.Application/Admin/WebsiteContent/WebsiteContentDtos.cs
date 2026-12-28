@@ -166,6 +166,17 @@ public class WebsiteSettingsDto
     public bool ShowFaqSection { get; set; } = true;
     public bool ShowContactSection { get; set; } = true;
     public bool ShowHowItWorksSection { get; set; } = true;
+    public bool ShowRentalCities { get; set; } = true;
+}
+
+public class RentalCityDto
+{
+    public Guid Id { get; set; }
+    public string Slug { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Note { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public bool IsPublished { get; set; } = true;
 }
 
 public class HowItWorksHeaderDto
@@ -207,6 +218,7 @@ public class FullWebsiteContentDto
     public RentVsBuyContentDto RentVsBuy { get; set; } = new();
     public HowItWorksSectionDto HowItWorks { get; set; } = new();
     public WebsiteSettingsDto Settings { get; set; } = new();
+    public List<RentalCityDto>? RentalCities { get; set; }
 }
 
 

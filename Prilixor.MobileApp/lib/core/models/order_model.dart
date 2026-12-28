@@ -81,6 +81,7 @@ class OrderModel {
   final OrderReturnInfo? returnSettlement;
   final OrderCancellationInfo? cancellationRefund;
   final OrderCancelInfo? cancelInfo;
+  final bool prescriptionRequired;
 
   OrderModel({
     required this.id,
@@ -124,6 +125,7 @@ class OrderModel {
     this.returnSettlement,
     this.cancellationRefund,
     this.cancelInfo,
+    this.prescriptionRequired = false,
   });
 
   bool get hasMedicalReference {
@@ -177,6 +179,7 @@ class OrderModel {
       returnSettlement: OrderReturnInfo.fromJson(json['returnSettlement']),
       cancellationRefund: OrderCancellationInfo.fromJson(json['cancellationRefund']),
       cancelInfo: OrderCancelInfo.fromJson(json['cancelInfo']),
+      prescriptionRequired: json['prescriptionRequired'] == true,
     );
   }
 }

@@ -22,6 +22,7 @@ class ApiClient {
 
   /// In-memory JWT so concurrent GETs after login don't each hit secure storage.
   String? _cachedAccessToken;
+  String? get cachedAccessToken => _cachedAccessToken;
 
   // [AppUrls.apiBaseUrl] uses local API on Flutter Web localhost (avoids prod CORS).
   final String baseUrl = AppUrls.apiBaseUrl;

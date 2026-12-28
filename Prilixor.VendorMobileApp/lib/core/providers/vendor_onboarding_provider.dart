@@ -23,6 +23,7 @@ class VendorOnboardingProvider extends ChangeNotifier {
   List<VendorDocument> get documents => _documents;
 
   List<VendorBankAccount> _bankAccounts = [];
+  List<VendorBankAccount> get bankAccounts => _bankAccounts;
   VendorBankAccount? get primaryBank =>
       _bankAccounts.isNotEmpty ? _bankAccounts.first : null;
 

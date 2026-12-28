@@ -123,8 +123,26 @@ public record UpdateGlobalSettingsCommand(
     bool ShowRentVsBuySection,
     bool ShowFaqSection,
     bool ShowContactSection,
-    bool ShowHowItWorksSection
+    bool ShowHowItWorksSection,
+    bool ShowRentalCities
 ) : IRequest<Result<WebsiteSettingsDto>>;
+
+public record SetRentalCitiesEnabledCommand(bool IsEnabled) : IRequest<Result<bool>>;
+
+public record UpsertRentalCityCommand(
+    Guid? Id,
+    string Name,
+    string? Slug,
+    string Note,
+    int SortOrder,
+    bool IsPublished
+) : IRequest<Result<RentalCityDto>>;
+
+public record DeleteRentalCityCommand(Guid Id) : IRequest<Result<bool>>;
+
+public record MoveRentalCityCommand(Guid Id, int Direction) : IRequest<Result<bool>>;
+
+public record GetPublicSitemapQuery : IRequest<Result<string>>;
 
 public record UpdateHowItWorksHeaderCommand(
     string Eyebrow,
@@ -165,6 +183,11 @@ public class WebsiteContentQueryHandler(IWebsiteContentRepository repository)
       IRequestHandler<UpsertRentVsBuyCardCommand, Result<RentVsBuyCardDto>>,
       IRequestHandler<DeleteRentVsBuyCardCommand, Result<bool>>,
       IRequestHandler<UpdateGlobalSettingsCommand, Result<WebsiteSettingsDto>>,
+      IRequestHandler<SetRentalCitiesEnabledCommand, Result<bool>>,
+      IRequestHandler<UpsertRentalCityCommand, Result<RentalCityDto>>,
+      IRequestHandler<DeleteRentalCityCommand, Result<bool>>,
+      IRequestHandler<MoveRentalCityCommand, Result<bool>>,
+      IRequestHandler<GetPublicSitemapQuery, Result<string>>,
       IRequestHandler<UpdateHowItWorksHeaderCommand, Result<HowItWorksHeaderDto>>,
       IRequestHandler<UpsertHowItWorksStepCommand, Result<HowItWorksStepDto>>,
       IRequestHandler<DeleteHowItWorksStepCommand, Result<bool>>
@@ -193,6 +216,17 @@ public class WebsiteContentQueryHandler(IWebsiteContentRepository repository)
             HowItWorks = howItWorks != null ? MapHowItWorks(howItWorks) : new HowItWorksSectionDto(),
             Settings = settings != null ? MapSettings(settings) : new WebsiteSettingsDto()
         };
+
+        var rental = await repository.TryGetRentalSnapshotAsync(ct);
+        if (rental is null)
+        {
+            dto.RentalCities = null;
+        }
+        else
+        {
+            dto.Settings.ShowRentalCities = rental.Enabled;
+            dto.RentalCities = rental.Cities.Select(MapRentalCity).ToList();
+        }
 
         return Result<FullWebsiteContentDto>.Success(dto);
     }
@@ -502,8 +536,96 @@ public class WebsiteContentQueryHandler(IWebsiteContentRepository repository)
         };
 
         await repository.UpdateGlobalSettingsAsync(settings, ct);
+        await repository.SetRentalEnabledAsync(request.ShowRentalCities, ct);
         var updated = await repository.GetGlobalSettingsAsync(ct);
-        return Result<WebsiteSettingsDto>.Success(updated != null ? MapSettings(updated) : MapSettings(settings));
+        var mapped = updated != null ? MapSettings(updated) : MapSettings(settings);
+        mapped.ShowRentalCities = request.ShowRentalCities;
+        return Result<WebsiteSettingsDto>.Success(mapped);
+    }
+
+    public async Task<Result<bool>> Handle(SetRentalCitiesEnabledCommand request, CancellationToken ct)
+    {
+        await repository.SetRentalEnabledAsync(request.IsEnabled, ct);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<RentalCityDto>> Handle(UpsertRentalCityCommand request, CancellationToken ct)
+    {
+        var name = (request.Name ?? string.Empty).Trim();
+        var note = (request.Note ?? string.Empty).Trim();
+        if (name.Length is < 1 or > 80)
+        {
+            return Result.Failure<RentalCityDto>(new Error(
+                "website.rental_city.name",
+                "Enter a city name up to 80 characters.",
+                ErrorCategory.Validation));
+        }
+
+        if (note.Length is < 1 or > 500)
+        {
+            return Result.Failure<RentalCityDto>(new Error(
+                "website.rental_city.note",
+                "Enter a short local note up to 500 characters.",
+                ErrorCategory.Validation));
+        }
+
+        var slug = RentalCityDefaults.NormalizeSlug(request.Slug, name);
+        if (string.IsNullOrWhiteSpace(slug))
+        {
+            return Result.Failure<RentalCityDto>(new Error(
+                "website.rental_city.slug",
+                "Use a city address made of lowercase letters, numbers, and hyphens.",
+                ErrorCategory.Validation));
+        }
+
+        var id = request.Id ?? Guid.NewGuid();
+        if (await repository.RentalCitySlugExistsAsync(slug, id, ct))
+        {
+            return Result.Failure<RentalCityDto>(new Error(
+                "website.rental_city.slug_taken",
+                "That city address is already in use.",
+                ErrorCategory.Validation));
+        }
+
+        var saved = await repository.UpsertRentalCityAsync(new WebsiteRentalCity
+        {
+            Id = id,
+            Name = name,
+            Slug = slug,
+            Note = note,
+            SortOrder = request.SortOrder,
+            IsPublished = request.IsPublished
+        }, ct);
+
+        return Result<RentalCityDto>.Success(MapRentalCity(saved));
+    }
+
+    public async Task<Result<bool>> Handle(DeleteRentalCityCommand request, CancellationToken ct)
+    {
+        await repository.DeleteRentalCityAsync(request.Id, ct);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> Handle(MoveRentalCityCommand request, CancellationToken ct)
+    {
+        await repository.MoveRentalCityAsync(request.Id, request.Direction, ct);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<string>> Handle(GetPublicSitemapQuery request, CancellationToken ct)
+    {
+        var rental = await repository.TryGetRentalSnapshotAsync(ct);
+        if (rental is null)
+        {
+            return Result<string>.Success(PublicSitemap.Build(
+                true,
+                RentalCityDefaults.Cities.Select(city => city.Slug)));
+        }
+
+        var slugs = rental.Enabled
+            ? rental.Cities.Where(city => city.IsPublished).Select(city => city.Slug)
+            : [];
+        return Result<string>.Success(PublicSitemap.Build(rental.Enabled, slugs));
     }
 
     private static string? StripEmbeddedHeroImage(string? url)
@@ -643,6 +765,16 @@ public class WebsiteContentQueryHandler(IWebsiteContentRepository repository)
         ShowFaqSection = s.ShowFaqSection,
         ShowContactSection = s.ShowContactSection,
         ShowHowItWorksSection = s.ShowHowItWorksSection
+    };
+
+    private static RentalCityDto MapRentalCity(WebsiteRentalCity city) => new()
+    {
+        Id = city.Id,
+        Slug = city.Slug,
+        Name = city.Name,
+        Note = city.Note,
+        SortOrder = city.SortOrder,
+        IsPublished = city.IsPublished
     };
 
     public async Task<Result<HowItWorksHeaderDto>> Handle(UpdateHowItWorksHeaderCommand request, CancellationToken ct)

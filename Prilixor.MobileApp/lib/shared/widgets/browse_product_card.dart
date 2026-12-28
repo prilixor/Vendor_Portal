@@ -75,20 +75,29 @@ double browseProductRowExtent(
   ProductModel? right, {
   TextScaler textScaler = TextScaler.noScaling,
 }) {
-  final leftHeight = browseProductCardExtent(
+  return browseProductCardsExtent(
     cardWidth,
-    title: left.title,
-    includeDeposit: left.canRent,
+    [left, ?right],
     textScaler: textScaler,
   );
-  if (right == null) return leftHeight;
-  final rightHeight = browseProductCardExtent(
-    cardWidth,
-    title: right.title,
-    includeDeposit: right.canRent,
-    textScaler: textScaler,
-  );
-  return leftHeight > rightHeight ? leftHeight : rightHeight;
+}
+
+double browseProductCardsExtent(
+  double cardWidth,
+  List<ProductModel> products, {
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  var height = 0.0;
+  for (final product in products) {
+    final next = browseProductCardExtent(
+      cardWidth,
+      title: product.title,
+      includeDeposit: product.canRent,
+      textScaler: textScaler,
+    );
+    if (next > height) height = next;
+  }
+  return height;
 }
 
 /// Mobile browse card — web pricing hierarchy, tuned for narrow 2-col grids.
@@ -291,6 +300,58 @@ class BrowseProductCard extends StatelessWidget {
       return Opacity(opacity: 0.55, child: card);
     }
     return card;
+  }
+}
+
+/// Shop tiles in one row. The row is as tall as the tallest tile.
+class BrowseProductRow extends StatelessWidget {
+  final List<ProductModel> products;
+  final int columns;
+  final double cardWidth;
+  final ValueChanged<ProductModel> onTap;
+  final bool dimWhenInactive;
+  final double bottomGap;
+
+  const BrowseProductRow({
+    super.key,
+    required this.products,
+    required this.columns,
+    required this.cardWidth,
+    required this.onTap,
+    this.dimWhenInactive = false,
+    this.bottomGap = 14,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final height = browseProductCardsExtent(
+      cardWidth,
+      products,
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomGap),
+      child: SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < columns; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: i < products.length
+                    ? BrowseProductCard(
+                        product: products[i],
+                        dimWhenInactive: dimWhenInactive,
+                        onTap: () => onTap(products[i]),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 

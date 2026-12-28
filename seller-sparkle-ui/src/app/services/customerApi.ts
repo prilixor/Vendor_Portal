@@ -254,6 +254,8 @@ export interface CustomerOrderApi {
   discountCode?: string | null;
   discountAmount?: number;
   prescriptionFiles?: CustomerPrescriptionFileApi[] | null;
+  /** True when the product category requires a prescription upload. */
+  prescriptionRequired?: boolean;
   /** True only after a paid rental extension on this product line. */
   isExtended?: boolean;
   returnSettlement?: import("@/app/helpers/orderReturn").OrderReturnApi | null;

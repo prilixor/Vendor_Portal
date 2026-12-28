@@ -442,4 +442,76 @@ public sealed class DeleteHowItWorksStepEndpoint(IMediator mediator)
     }
 }
 
+public sealed class SetRentalCitiesEnabledEndpoint(IMediator mediator)
+    : Endpoint<SetRentalCitiesEnabledCommand, Results<Ok<bool>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Put("website-content/rental-cities/enabled");
+        Group<AdminApiGroup>();
+        Policies("Perm:catalog.manage");
+    }
+
+    public override async Task<Results<Ok<bool>, ProblemHttpResult>> ExecuteAsync(SetRentalCitiesEnabledCommand req, CancellationToken ct)
+    {
+        var result = await mediator.Send(req, ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
+public sealed class UpsertRentalCityEndpoint(IMediator mediator)
+    : Endpoint<UpsertRentalCityCommand, Results<Ok<RentalCityDto>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Post("website-content/rental-cities");
+        Group<AdminApiGroup>();
+        Policies("Perm:catalog.manage");
+    }
+
+    public override async Task<Results<Ok<RentalCityDto>, ProblemHttpResult>> ExecuteAsync(UpsertRentalCityCommand req, CancellationToken ct)
+    {
+        var result = await mediator.Send(req, ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
+public sealed class DeleteRentalCityEndpoint(IMediator mediator)
+    : EndpointWithoutRequest<Results<Ok<bool>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Delete("website-content/rental-cities/{id}");
+        Group<AdminApiGroup>();
+        Policies("Perm:catalog.manage");
+    }
+
+    public override async Task<Results<Ok<bool>, ProblemHttpResult>> ExecuteAsync(CancellationToken ct)
+    {
+        var idStr = Route<string>("id");
+        if (!Guid.TryParse(idStr, out var id))
+            return TypedResults.Problem("Invalid city ID.");
+
+        var result = await mediator.Send(new DeleteRentalCityCommand(id), ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
+public sealed class MoveRentalCityEndpoint(IMediator mediator)
+    : Endpoint<MoveRentalCityCommand, Results<Ok<bool>, ProblemHttpResult>>
+{
+    public override void Configure()
+    {
+        Post("website-content/rental-cities/move");
+        Group<AdminApiGroup>();
+        Policies("Perm:catalog.manage");
+    }
+
+    public override async Task<Results<Ok<bool>, ProblemHttpResult>> ExecuteAsync(MoveRentalCityCommand req, CancellationToken ct)
+    {
+        var result = await mediator.Send(req, ct);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+    }
+}
+
 

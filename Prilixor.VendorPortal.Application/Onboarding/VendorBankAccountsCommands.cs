@@ -1,5 +1,6 @@
 using FluentValidation;
 using Prilixor.VendorPortal.Application.Abstractions;
+using Prilixor.VendorPortal.Application.Common;
 using Prilixor.VendorPortal.Domain.Vendors;
 using Prilixor.Shared.Abstractions.CQRS;
 using Prilixor.Shared.Models;
@@ -22,9 +23,17 @@ public sealed class UpsertVendorBankAccountCommandValidator : AbstractValidator<
         RuleFor(x => x.VendorId).NotEmpty();
         RuleFor(x => x.AccountHolderName).NotEmpty().MaximumLength(255);
         RuleFor(x => x.BankName).NotEmpty().MaximumLength(255);
-        RuleFor(x => x.AccountNumber).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.AccountNumber)
+            .NotEmpty()
+            .MaximumLength(100)
+            .Must(IndianBankAccountNumber.IsValid)
+            .WithMessage(IndianBankAccountNumber.InvalidMessage);
         RuleFor(x => x.BranchName).MaximumLength(255);
-        RuleFor(x => x.IfscCode).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.IfscCode)
+            .NotEmpty()
+            .MaximumLength(20)
+            .Must(IndianIfsc.IsValid)
+            .WithMessage(IndianIfsc.InvalidMessage);
     }
 }
 
@@ -42,6 +51,22 @@ internal sealed class UpsertVendorBankAccountCommandHandler(IVendorOnboardingRep
         if (vendor is null)
         {
             return Result.Failure<VendorBankAccountDto>(new Error("vendors.not_found", "Vendor not found.", ErrorCategory.NotFound));
+        }
+
+        if (!IndianBankAccountNumber.TryNormalize(request.AccountNumber, out var accountNumber))
+        {
+            return Result.Failure<VendorBankAccountDto>(new Error(
+                "vendors.bank_account.invalid_account_number",
+                IndianBankAccountNumber.InvalidMessage,
+                ErrorCategory.Validation));
+        }
+
+        if (!IndianIfsc.TryNormalize(request.IfscCode, out var ifscCode))
+        {
+            return Result.Failure<VendorBankAccountDto>(new Error(
+                "bank_accounts.invalid_ifsc",
+                IndianIfsc.InvalidMessage,
+                ErrorCategory.Validation));
         }
 
         VendorBankAccount entity;
@@ -62,9 +87,9 @@ internal sealed class UpsertVendorBankAccountCommandHandler(IVendorOnboardingRep
 
         entity.AccountHolderName = request.AccountHolderName;
         entity.BankName = request.BankName;
-        entity.AccountNumber = request.AccountNumber;
+        entity.AccountNumber = accountNumber;
         entity.BranchName = request.BranchName;
-        entity.IfscCode = request.IfscCode;
+        entity.IfscCode = ifscCode;
         entity.VerificationStatus = "pending";
         entity.VerifiedAt = null;
 

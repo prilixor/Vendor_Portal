@@ -18,6 +18,7 @@ import {
 import { dayPlanTitle } from "@/app/helpers/rentalDurationIcons";
 import { CustomerProductDocumentsInline } from "@/app/components/shared/CatalogProductDocumentsList";
 import { toast } from "sonner";
+import { applyListingMeta } from "@/app/seo/pageMeta";
 import {
   AlertCircle,
   Check,
@@ -116,6 +117,10 @@ const CustomerListingDetail = () => {
     queryFn: () => customerApi.getListingDetail(listingId!),
     enabled: !!listingId,
   });
+
+  useEffect(() => {
+    if (data?.title) applyListingMeta(data.title);
+  }, [data?.title]);
   const { data: favorites = [] } = useQuery({
     queryKey: ["customer-favorites"],
     queryFn: () => customerApi.getFavorites(),

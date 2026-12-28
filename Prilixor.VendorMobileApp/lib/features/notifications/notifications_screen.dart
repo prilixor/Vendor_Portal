@@ -416,7 +416,8 @@ class _NotificationCard extends StatelessWidget {
       );
     }
     final when = formatRelativeTime(effectiveTimestamp(notification));
-    final hasRoute = resolveVendorNotificationRouteFor(notification) != null;
+    final route = resolveVendorNotificationRouteFor(notification);
+    final hasRoute = route != null;
 
     return Material(
       color: AppTheme.card(context),
@@ -579,7 +580,10 @@ class _NotificationCard extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'Tap to open details',
+                                  route.destination ==
+                                          VendorNotificationDestination.orderRequests
+                                      ? 'Tap to open requests'
+                                      : 'Tap to open details',
                                   style: TextStyle(
                                     color: isDark ? const Color(0xFFA5B4FC) : AppTheme.accent,
                                     fontSize: 11.5,

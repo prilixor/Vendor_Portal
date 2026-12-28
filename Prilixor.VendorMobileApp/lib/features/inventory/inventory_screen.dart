@@ -10,6 +10,7 @@ import '../../shared/widgets/brand_page_loader.dart';
 import '../../shared/widgets/chemical_size_stock_table.dart';
 import '../../shared/widgets/inventory_kpi_strip.dart';
 import '../../shared/widgets/listing_thumb.dart';
+import '../../shared/widgets/vendor_operations_lock.dart';
 import 'inventory_detail_screen.dart';
 import 'track_serial_screen.dart';
 
@@ -121,7 +122,8 @@ class _InventoryScreenState extends State<InventoryScreen>
         : provider.inventoryTotals;
     final filtered = provider.inventoryRecords;
 
-    return Scaffold(
+    return VendorOperationsLock(
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Inventory'),
         actions: [
@@ -240,6 +242,7 @@ class _InventoryScreenState extends State<InventoryScreen>
           ],
         ),
       ),
+    ),
     );
   }
 }

@@ -22,6 +22,7 @@ import {
   HelpCircle,
   PhoneCall,
   Wrench,
+  MapPin,
   MessageSquareText,
   Scale,
   ClipboardList,
@@ -91,6 +92,7 @@ const adminNavBase: { title: string; items: AdminNavItem[] }[] = [
       { label: "Services Content", to: "/admin/website-content/services", icon: Stethoscope, permission: ADMIN_PERMISSIONS.catalogManage },
       { label: "How It Works", to: "/admin/website-content/how-it-works", icon: Wrench, permission: ADMIN_PERMISSIONS.catalogManage },
       { label: "Rent or Buy Content", to: "/admin/website-content/rent-or-buy", icon: Layers, permission: ADMIN_PERMISSIONS.catalogManage },
+      { label: "Rental Cities", to: "/admin/website-content/cities", icon: MapPin, permission: ADMIN_PERMISSIONS.catalogManage },
       { label: "FAQ Management", to: "/admin/website-content/faq", icon: HelpCircle, permission: ADMIN_PERMISSIONS.catalogManage },
       { label: "Contact Details", to: "/admin/website-content/contact", icon: PhoneCall, permission: ADMIN_PERMISSIONS.catalogManage },
       { label: "Legal Documents", to: "/admin/website-content/legal", icon: Scale, permission: ADMIN_PERMISSIONS.catalogManage },
@@ -122,13 +124,14 @@ export const getAdminNav = (
   unreadCount: number,
   permissions?: string[] | null,
   customerChatUnread = 0,
-  vendorSupportUnread = 0
+  vendorSupportUnread = 0,
+  adminRole?: string | null,
 ): NavSection[] => {
   const perms = permissions ?? null;
   const allow = (permission?: string) => {
     if (!permission) return true;
-    // Until RBAC migrated / permissions missing, show all for admins
-    if (!perms || perms.length === 0) return true;
+    if (adminRole === "super_admin") return true;
+    if (!perms || perms.length === 0) return false;
     return perms.includes(permission);
   };
 

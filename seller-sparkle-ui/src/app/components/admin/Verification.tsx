@@ -28,6 +28,7 @@ import { AdminProfileAvatar, vendorInitials } from "@/app/components/shared/Admi
 import { AdminServiceAreaRadiusDialog } from "@/app/components/admin/AdminServiceAreaRadiusDialog";
 import { useAuth } from "@/app/guards/AuthContext";
 import { ADMIN_PERMISSIONS } from "@/app/helpers/adminNav";
+import { withUploadAccessToken } from "@/app/helpers/uploadAccess";
 
 const getApiOrigin = (): string | null => {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -59,7 +60,7 @@ const normalizeHostedFileUrl = (fileUrl: string): string => {
     // Support relative/local-hosted paths and pin uploads to current API host.
     const parsed = new URL(fileUrl, apiOrigin);
     if (parsed.pathname.startsWith("/uploads/")) {
-      return `${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+      return withUploadAccessToken(`${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`);
     }
     return parsed.toString();
   } catch {

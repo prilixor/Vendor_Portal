@@ -11,6 +11,7 @@ import '../../core/providers/vendor_profile_provider.dart';
 import '../../core/theme.dart';
 import '../../core/utils/vendor_notification_utils.dart';
 import '../../core/utils/vendor_notification_route.dart';
+import '../../core/utils/vendor_operations_lock.dart';
 import '../../shared/widgets/pending_approval_banner.dart';
 import '../../shared/widgets/legal_policy_links.dart';
 import '../inventory/inventory_screen.dart';
@@ -130,10 +131,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final home = Provider.of<VendorHomeProvider>(context);
     final profile = Provider.of<VendorProfileProvider>(context);
-    final pending = profile.isPending;
     final orders = Provider.of<VendorOrderProvider>(context);
     final alerts = Provider.of<VendorNotificationProvider>(context);
     final onboarding = Provider.of<VendorOnboardingProvider>(context);
+    final pending = vendorOperationsBlocked(
+      accountStatus: profile.status?.accountStatus,
+      documents: onboarding.documents,
+      bankAccounts: onboarding.bankAccounts,
+    );
     final unreadAlerts = home.unreadNotifications > 0
         ? home.unreadNotifications
         : alerts.unreadCount;
@@ -161,6 +166,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final shellBannerVisible =
         PendingApprovalBanner.isVisible(profile, onboarding);
     final colors = context.appColors;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final rightPad = screenWidth < 400 ? 76.0 : 88.0;
 
     return RefreshIndicator(
       color: AppTheme.accent,
@@ -174,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView(
               controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
+              padding: EdgeInsets.fromLTRB(16, 8, rightPad, 168),
               children: [
                 _HeroHeader(
                   businessName: name,

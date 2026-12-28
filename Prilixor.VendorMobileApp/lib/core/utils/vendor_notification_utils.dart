@@ -171,6 +171,16 @@ String? extractOrderIdFromMessage(String message) {
   return match?.group(1);
 }
 
+final _orderNumberInText = RegExp(
+  r'\b(CRT-\d{8}-\d+(?:-\d+)?)\b',
+  caseSensitive: false,
+);
+
+String? extractOrderNumberFromText(String? text) {
+  if (text == null || text.isEmpty) return null;
+  return _orderNumberInText.firstMatch(text)?.group(1)?.toUpperCase();
+}
+
 DateTime effectiveTimestamp(VendorNotification n) {
   return n.sentAt ?? n.readAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 }

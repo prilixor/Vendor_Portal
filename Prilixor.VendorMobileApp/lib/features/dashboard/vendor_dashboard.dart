@@ -243,6 +243,7 @@ class _VendorDashboardState extends State<VendorDashboard>
         Provider.of<VendorSupportProvider>(context).unreadAdminReplyCount;
     final homeLoading =
         Provider.of<VendorHomeProvider>(context).showInitialSkeleton;
+    final compactFab = MediaQuery.sizeOf(context).width < 400;
     final showHomeFab =
         _index == 0 && _homeSupportFabVisible && !homeLoading;
 
@@ -264,7 +265,10 @@ class _VendorDashboardState extends State<VendorDashboard>
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 220),
                   opacity: showHomeFab ? 1 : 0,
-                  child: SupportFab(unreadCount: supportUnread),
+                  child: SupportFab(
+                    unreadCount: supportUnread,
+                    compact: compactFab,
+                  ),
                 ),
               ),
             )

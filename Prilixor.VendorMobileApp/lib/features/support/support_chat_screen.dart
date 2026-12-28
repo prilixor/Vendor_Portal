@@ -8,6 +8,7 @@ import '../../core/auth/auth_provider.dart';
 import '../../core/models/support_model.dart';
 import '../../core/providers/vendor_support_provider.dart';
 import '../../core/utils/chat_day_label.dart';
+import '../../core/api/api_client.dart';
 import '../../core/utils/media_url.dart';
 import '../../core/utils/stable_media_url.dart';
 import '../../core/utils/multipart_file_util.dart';
@@ -666,13 +667,13 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
   @override
   void initState() {
     super.initState();
-    _url = resolveMediaUrl(widget.url) ?? widget.url;
+    _url = withUploadAccessToken(resolveMediaUrl(widget.url) ?? widget.url);
   }
 
   @override
   void didUpdateWidget(covariant _AttachmentPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final resolved = resolveMediaUrl(widget.url) ?? widget.url;
+    final resolved = withUploadAccessToken(resolveMediaUrl(widget.url) ?? widget.url);
     final next = keepStableMediaUrl(_url, resolved);
     if (mediaObjectKey(next) != mediaObjectKey(_url)) _hasFrame = false;
     _url = next;
@@ -700,6 +701,9 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
             borderRadius: BorderRadius.circular(8),
             child: Image.network(
               _url,
+              headers: ApiClient().cachedAccessToken == null
+                  ? null
+                  : {'Authorization': 'Bearer ${ApiClient().cachedAccessToken}'},
               height: 120,
               fit: BoxFit.cover,
               gaplessPlayback: true,

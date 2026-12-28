@@ -75,7 +75,7 @@ const ContactUs = () => {
             <h3 className="text-lg lg:text-xl font-bold mb-1 lg:mb-2">Phone Support</h3>
             <p className="text-xs lg:text-sm text-muted-foreground mb-4 lg:mb-6">Direct agent assistance</p>
             <span className="text-base lg:text-lg font-bold text-primary transition-all">
-              +91 9876543210
+              +91 8511225390
             </span>
           </div>
 

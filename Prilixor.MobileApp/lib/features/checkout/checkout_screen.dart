@@ -276,6 +276,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _prescriptionFiles[line.listingId]?.isNotEmpty ?? false;
 
   Future<void> _pickPrescription(String listingId) async {
+    if (!_acceptedPrescriptionLegal) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please agree to the Privacy Policy before uploading a prescription.')),
+      );
+      return;
+    }
     final file = await pickCustomerPrescription(context);
     if (file == null || !mounted) return;
     final size = await platformFileByteLength(file);
@@ -628,6 +634,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               ],
                             ),
                           ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                LegalAgreeCheckbox(
+                                  screen: 'prescription',
+                                  value: _acceptedPrescriptionLegal,
+                                  onChanged: (value) => setState(() => _acceptedPrescriptionLegal = value),
+                                  prefix: 'I consent to the',
+                                ),
+                                if (!_acceptedPrescriptionLegal) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Agree to the Privacy Policy before a prescription can be uploaded.',
+                                    style: TextStyle(color: colors.textSecondary, fontSize: 12, height: 1.35),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                           ...rxLines.map((line) {
                             final files = _prescriptionFiles[line.listingId] ?? const <PendingPrescriptionFile>[];
                             return Padding(
@@ -664,10 +691,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                   ],
                                   if (files.length < 3)
                                     TextButton(
-                                      onPressed: () => _pickPrescription(line.listingId),
+                                      onPressed: _acceptedPrescriptionLegal
+                                          ? () => _pickPrescription(line.listingId)
+                                          : null,
                                       child: Text(
                                         files.isEmpty ? 'Upload prescription' : 'Add another file',
-                                        style: TextStyle(color: colors.accent, fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          color: _acceptedPrescriptionLegal ? colors.accent : colors.textMuted,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                     ),
                                 ],

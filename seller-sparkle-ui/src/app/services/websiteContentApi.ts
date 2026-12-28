@@ -141,6 +141,16 @@ export interface WebsiteSettingsDto {
   showFaqSection: boolean;
   showContactSection: boolean;
   showHowItWorksSection: boolean;
+  showRentalCities?: boolean;
+}
+
+export interface RentalCityDto {
+  id?: string;
+  slug: string;
+  name: string;
+  note: string;
+  sortOrder: number;
+  isPublished: boolean;
 }
 
 export interface HowItWorksHeaderDto {
@@ -178,6 +188,7 @@ export interface FullWebsiteContentDto {
   rentVsBuy: RentVsBuyContentDto;
   howItWorks: HowItWorksSectionDto;
   settings: WebsiteSettingsDto;
+  rentalCities?: RentalCityDto[] | null;
 }
 
 const isValidGuid = (id?: string): boolean =>
@@ -318,5 +329,25 @@ export const websiteContentApi = {
 
   updateWebsiteSettings: async (data: Partial<WebsiteSettingsDto>): Promise<WebsiteSettingsDto> => {
     return await apiClient.put<WebsiteSettingsDto>('/admin/website-content/settings', data);
+  },
+
+  setRentalCitiesEnabled: async (isEnabled: boolean): Promise<boolean> => {
+    return await apiClient.put<boolean>('/admin/website-content/rental-cities/enabled', { isEnabled });
+  },
+
+  upsertRentalCity: async (data: RentalCityDto): Promise<RentalCityDto> => {
+    const payload = {
+      ...data,
+      id: isValidGuid(data.id) ? data.id : undefined,
+    };
+    return await apiClient.post<RentalCityDto>('/admin/website-content/rental-cities', payload);
+  },
+
+  deleteRentalCity: async (id: string): Promise<boolean> => {
+    return await apiClient.delete<boolean>(`/admin/website-content/rental-cities/${id}`);
+  },
+
+  moveRentalCity: async (id: string, direction: -1 | 1): Promise<boolean> => {
+    return await apiClient.post<boolean>('/admin/website-content/rental-cities/move', { id, direction });
   },
 };

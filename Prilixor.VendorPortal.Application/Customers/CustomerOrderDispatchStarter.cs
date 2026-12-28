@@ -129,7 +129,8 @@ internal static class CustomerOrderDispatchStarter
                 Message = $"You have a new {orderType} request for \"{listingTitle}\".",
                 Channel = "in_app",
                 Status = "sent",
-                SentAt = DateTimeOffset.UtcNow
+                SentAt = DateTimeOffset.UtcNow,
+                RelatedOrderId = order.Id,
             }, cancellationToken);
         }
 

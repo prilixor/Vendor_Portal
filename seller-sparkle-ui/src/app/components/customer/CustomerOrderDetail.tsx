@@ -996,8 +996,10 @@ const CustomerOrderDetail = () => {
   const pendingExtension = activeExtensions.find((ext) => ext.status === "pending_approval") ?? null;
   const paidExtensionTotal = paidExtensions.reduce((sum, ext) => sum + (ext.totalAmount ?? 0), 0);
   const originalRentalAmount = Math.max(0, (activeItem.totalAmount ?? 0) - paidExtensionTotal);
+  const prescriptionRequired = activeItem.prescriptionRequired === true;
+  const statusAllowsPrescription = canUploadPrescription(activeItem.status);
   const canAddPrescription =
-    canUploadPrescription(activeItem.status) && shownPrescriptionFiles.length < 3;
+    prescriptionRequired && statusAllowsPrescription && shownPrescriptionFiles.length < 3;
   const prescriptionConsentLocked =
     uploadRxMut.isPending || rxConsentHeld || shownPrescriptionFiles.length > 0;
   const prescriptionConsentAgreed = prescriptionConsentLocked || acceptedRxLegal;
@@ -1329,22 +1331,27 @@ const CustomerOrderDetail = () => {
         )}
       </Card>
 
-      {(shownPrescriptionFiles.length > 0 || canUploadPrescription(activeItem.status)) && (
+      {(shownPrescriptionFiles.length > 0 || (prescriptionRequired && statusAllowsPrescription)) && (
         <OrderPrescriptionFilesCard
           files={shownPrescriptionFiles}
-          canEdit={canUploadPrescription(activeItem.status)}
+          canEdit={statusAllowsPrescription}
           uploading={uploadRxMut.isPending}
           uploadDisabled={canAddPrescription && !prescriptionConsentAgreed}
-          onUpload={(file) => {
-            if (!prescriptionConsentAgreed) {
-              toast.error("Please agree to the Privacy Policy before uploading a prescription.");
-              return;
-            }
-            uploadRxMut.mutate(file);
-          }}
+          onUpload={
+            prescriptionRequired
+              ? (file) => {
+                  if (!prescriptionConsentAgreed) {
+                    toast.error("Please agree to the Privacy Policy before uploading a prescription.");
+                    return;
+                  }
+                  uploadRxMut.mutate(file);
+                }
+              : undefined
+          }
           onDelete={(fileId) => deleteRxMut.mutate(fileId)}
           footer={
-            canUploadPrescription(activeItem.status) &&
+            prescriptionRequired &&
+            statusAllowsPrescription &&
             (canAddPrescription || prescriptionConsentLocked) ? (
               <div className="space-y-2">
                 <LegalAgreeCheckbox

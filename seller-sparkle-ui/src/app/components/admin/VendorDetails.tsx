@@ -37,6 +37,7 @@ import { CopyableEmail } from "@/app/components/shared/CopyableEmail";
 import { AdminProfileAvatar, vendorInitials } from "@/app/components/shared/AdminProfileAvatar";
 import { ListingThumb } from "@/app/components/shared/ListingThumb";
 import { retryOriginalOnImageError, resolveCatalogProductImageUrl, resolveItemImageUrl } from "@/app/helpers/utils";
+import { withUploadAccessToken } from "@/app/helpers/uploadAccess";
 
 const getApiOrigin = (): string | null => {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -68,7 +69,7 @@ const normalizeHostedFileUrl = (fileUrl: string): string => {
     // Support relative/local-hosted paths and pin uploads to current API host.
     const parsed = new URL(fileUrl, apiOrigin);
     if (parsed.pathname.startsWith("/uploads/")) {
-      return `${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+      return withUploadAccessToken(`${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`);
     }
     return parsed.toString();
   } catch {

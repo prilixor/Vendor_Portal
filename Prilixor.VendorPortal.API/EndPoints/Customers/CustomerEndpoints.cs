@@ -793,7 +793,7 @@ public sealed class QuoteCustomerOrdersEndpoint(IMediator mediator)
     }
 }
 
-public sealed class PlaceCustomerOrdersEndpoint(IMediator mediator)
+public sealed class PlaceCustomerOrdersEndpoint
     : Endpoint<PlaceCustomerOrdersRequest, Results<Ok<PlaceCustomerOrdersResultDto>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -806,29 +806,21 @@ public sealed class PlaceCustomerOrdersEndpoint(IMediator mediator)
         Options(x => x.WithTags("Customers"));
     }
 
-    public override async Task<Results<Ok<PlaceCustomerOrdersResultDto>, ProblemHttpResult>> ExecuteAsync(PlaceCustomerOrdersRequest req, CancellationToken ct)
+    public override Task<Results<Ok<PlaceCustomerOrdersResultDto>, ProblemHttpResult>> ExecuteAsync(PlaceCustomerOrdersRequest req, CancellationToken ct)
     {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var customerId))
-            return TypedResults.Problem(title: "auth.forbidden", detail: "Invalid token.", statusCode: 401);
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out _))
+            return Task.FromResult<Results<Ok<PlaceCustomerOrdersResultDto>, ProblemHttpResult>>(
+                TypedResults.Problem(title: "auth.forbidden", detail: "Invalid token.", statusCode: 401));
 
-        var lines = req.Lines.ConvertAll(l => new CartLineRequest(
-            l.ListingId, l.Quantity, l.RentalDays, l.RentalPeriodUnit, l.OrderType, l.ProductVariantId,
-            l.DoctorId, l.HospitalId, l.ContactNumber, l.ReferenceNumber,
-            l.RentalPricingPlanId, l.RentalStartDate, l.HasPrescriptionFile));
-        var result = await mediator.Send(new PlaceCustomerOrdersCommand(
-            customerId,
-            req.CustomerAddressId,
-            req.DeliveryOption,
-            lines,
-            null,
-            req.AcceptedLegal,
-            req.AcceptedPrescriptionLegal,
-            req.SourceSurface ?? "customer_web",
-            HttpContext.Connection.RemoteIpAddress?.ToString(),
-            HttpContext.Request.Headers.UserAgent.ToString(),
-            DiscountCode: req.DiscountCode), ct);
-
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToErrorResponse();
+        // Customer checkout must go through payment. Direct placement skipped the gateway
+        // and sent unpaid orders to vendors.
+        _ = req;
+        _ = ct;
+        return Task.FromResult<Results<Ok<PlaceCustomerOrdersResultDto>, ProblemHttpResult>>(
+            TypedResults.Problem(
+                title: "payments.checkout_required",
+                detail: "Payment is required before this order can be placed. Start checkout to continue.",
+                statusCode: 400));
     }
 }
 

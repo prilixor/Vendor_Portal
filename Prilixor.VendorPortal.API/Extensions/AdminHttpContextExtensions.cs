@@ -24,7 +24,9 @@ public static class AdminHttpContextExtensions
     }
 
     public static bool HasAdminPermission(this HttpContext httpContext, string permission) =>
-        httpContext.User.HasClaim(AdminPermissions.ClaimType, permission);
+        httpContext.User.HasClaim(AdminPermissions.ClaimType, permission)
+        || string.Equals(httpContext.User.FindFirstValue(AdminPermissions.AdminRoleClaimType), "super_admin", StringComparison.OrdinalIgnoreCase)
+        || httpContext.User.IsInRole("super_admin");
 
     public static string? GetAdminRoleCode(this HttpContext httpContext) =>
         httpContext.User.FindFirstValue(AdminPermissions.AdminRoleClaimType);

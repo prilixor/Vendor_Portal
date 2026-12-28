@@ -43,7 +43,7 @@ Defined in `lib/core/config/app_urls.dart` and wired through `ApiClient`.
 | Order Requests | Requests tab | Done — refine grouping like web |
 | Orders + Detail | Orders tab + detail | Done — search/filter; photo-request upload (max 5) when customer asks |
 | Expirations | Home “Due in 7 days” + Orders timer | Done — 7/15/30 + search |
-| Notifications | Alerts tab | Done — unread badge, mark read, web deep links |
+| Notifications | Alerts tab | Done — unread badge, mark read, web deep links; dispatch offers open Requests |
 | Chats (legacy customer↔vendor) | — | Removed — customers chat with Admin; vendors use BlinksMed Support |
 | BlinksMed Support | Home FAB (scroll-aware) + Profile badge + onboarding help | Done — Vendor ↔ Admin (AI + tickets) |
 | Settings / Profile | Profile → Settings | Done (owner name, phone, password, optional profile photo) |

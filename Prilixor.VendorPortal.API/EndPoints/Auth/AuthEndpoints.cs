@@ -202,7 +202,7 @@ public sealed class LoginEndpoint(
 
             userId = vendor.Id.ToString();
             var profile = await repository.GetVendorProfileAsync(vendor.Id, ct);
-            name = profile?.OwnerName ?? vendor.Email;
+            name = !string.IsNullOrWhiteSpace(profile?.OwnerName) ? profile!.OwnerName : vendor.Email;
             email = vendor.Email;
             avatarUrl = ProfilePhotoRules.ResolveUrl(vendor.ProfilePhotoUrl, fileUrlResolver);
         }
@@ -790,7 +790,7 @@ public sealed class RefreshTokenEndpoint(
             if (vendor != null)
             {
                 var profile = await repository.GetVendorProfileAsync(vendor.Id, ct);
-                name = profile?.OwnerName ?? vendor.Email;
+                name = !string.IsNullOrWhiteSpace(profile?.OwnerName) ? profile!.OwnerName : vendor.Email;
                 avatarUrl = ProfilePhotoRules.ResolveUrl(vendor.ProfilePhotoUrl, fileUrlResolver);
             }
         }
