@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
+import '../utils/inventory_quantity_rules.dart';
 import '../utils/media_url.dart';
 import '../utils/multipart_file_util.dart';
 import '../models/vendor_catalog_model.dart';
@@ -532,6 +533,11 @@ class VendorCatalogProvider extends ChangeNotifier {
     }
 
     for (final row in rows) {
+      if (InventoryQuantityRules.isOutOfRange(row.total)) {
+        _error = InventoryQuantityRules.rangeMessage;
+        notifyListeners();
+        return false;
+      }
       if (row.reserved > row.total) {
         _error = 'Reserved cannot exceed total for ${row.sizeLabel}.';
         notifyListeners();
@@ -964,6 +970,14 @@ class VendorCatalogProvider extends ChangeNotifier {
     required int rented,
     required int blocked,
   }) async {
+    if (InventoryQuantityRules.isOutOfRange(total) ||
+        InventoryQuantityRules.isOutOfRange(reserved) ||
+        InventoryQuantityRules.isOutOfRange(rented) ||
+        InventoryQuantityRules.isOutOfRange(blocked)) {
+      _error = InventoryQuantityRules.rangeMessage;
+      notifyListeners();
+      return false;
+    }
     if (reserved > total) {
       _error = 'Reserved cannot exceed total stock.';
       notifyListeners();
@@ -1238,8 +1252,8 @@ class VendorCatalogProvider extends ChangeNotifier {
     required bool stockIn,
     required int quantity,
   }) async {
-    if (quantity <= 0) {
-      _error = 'Enter a quantity greater than zero.';
+    if (quantity <= 0 || quantity > InventoryQuantityRules.maxQuantity) {
+      _error = InventoryQuantityRules.movementRangeMessage;
       notifyListeners();
       return false;
     }
@@ -1281,6 +1295,11 @@ class VendorCatalogProvider extends ChangeNotifier {
       final delta = stockIn ? quantity : -quantity;
       final newTotal = (current.total + delta).clamp(0, 1 << 30);
       final newAvailable = (current.available + delta).clamp(0, 1 << 30);
+      if (InventoryQuantityRules.isOutOfRange(newTotal) ||
+          InventoryQuantityRules.isOutOfRange(newAvailable)) {
+        _error = InventoryQuantityRules.rangeMessage;
+        return false;
+      }
 
       await _api.dio.put(
         '/vendors/$vendorId/listings/$listingId/inventory',
