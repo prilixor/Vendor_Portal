@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { customerApi } from "@/app/services/customerApi";
@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/app/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Plus, FileText, MapPin, Lock } from "lucide-react";
+import { Loader2, Plus, FileText, MapPin, Lock, Trash2 } from "lucide-react";
 import { cn, resolveItemImageUrl, retryOriginalOnImageError } from "@/app/helpers/utils";
 import { RentExceedsBuyDialog } from "@/app/components/shared/RentExceedsBuyDialog";
 import { TakePhotoButton } from "@/app/components/shared/TakePhotoButton";
@@ -69,6 +69,7 @@ const CustomerCheckout = () => {
   const [prescriptionFiles, setPrescriptionFiles] = useState<Record<string, File[]>>({});
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [acceptedPrescriptionLegal, setAcceptedPrescriptionLegal] = useState(false);
+  const prescriptionFilesWerePresent = useRef(false);
   const [discountDraft, setDiscountDraft] = useState("");
   const [appliedDiscountCode, setAppliedDiscountCode] = useState("");
   const [openingPayment, setOpeningPayment] = useState(false);
@@ -91,9 +92,22 @@ const CustomerCheckout = () => {
   const sharingHealthData = lines.some(
     (l) => l.prescriptionRequired && hasPrescriptionFiles(prescriptionFiles[l.listingId]),
   );
+  const prescriptionConsentLocked = sharingHealthData;
+  const prescriptionConsentAgreed = prescriptionConsentLocked || acceptedPrescriptionLegal;
+
+  useEffect(() => {
+    if (sharingHealthData) {
+      prescriptionFilesWerePresent.current = true;
+      if (!acceptedPrescriptionLegal) setAcceptedPrescriptionLegal(true);
+      return;
+    }
+    if (!prescriptionFilesWerePresent.current) return;
+    prescriptionFilesWerePresent.current = false;
+    setAcceptedPrescriptionLegal(false);
+  }, [sharingHealthData, acceptedPrescriptionLegal]);
 
   const addPrescriptionFiles = (listingId: string, incoming: FileList | File[]) => {
-    if (!acceptedPrescriptionLegal) {
+    if (!prescriptionConsentAgreed) {
       toast.error("Please agree to the Privacy Policy before uploading a prescription.");
       return;
     }
@@ -178,7 +192,7 @@ const CustomerCheckout = () => {
         deliveryOption: selectedDelivery,
         customerAddressId: addressId || undefined,
         acceptedLegal,
-        acceptedPrescriptionLegal: sharingHealthData ? acceptedPrescriptionLegal : false,
+        acceptedPrescriptionLegal: sharingHealthData ? prescriptionConsentAgreed : false,
         sourceSurface: "customer_web",
         discountCode: appliedDiscountCode || undefined,
         lines: lines.map((l) => ({
@@ -209,7 +223,7 @@ const CustomerCheckout = () => {
         for (const file of files) {
           try {
             await customerApi.uploadOrderPrescription(order.id, file, {
-              acceptedPrescriptionLegal,
+              acceptedPrescriptionLegal: prescriptionConsentAgreed,
               uploadSource: "checkout",
             });
           } catch {
@@ -557,12 +571,13 @@ const CustomerCheckout = () => {
                 <LegalAgreeCheckbox
                   surface="customer_web"
                   screen="prescription"
-                  agreed={acceptedPrescriptionLegal}
+                  agreed={prescriptionConsentAgreed}
                   onAgreedChange={setAcceptedPrescriptionLegal}
+                  disabled={prescriptionConsentLocked}
                   prefix="I consent to the"
                   id="checkout-prescription-terms"
                 />
-                {!acceptedPrescriptionLegal ? (
+                {!prescriptionConsentAgreed ? (
                   <p className="text-xs text-muted-foreground">
                     Agree to the Privacy Policy before a prescription can be uploaded.
                   </p>
@@ -583,17 +598,19 @@ const CustomerCheckout = () => {
                             {files.map((file, index) => (
                               <li
                                 key={`${file.name}-${file.size}-${index}`}
-                                className="flex items-center justify-between gap-2 rounded-md border border-teal-200/70 bg-teal-50/60 px-2.5 py-1.5 text-[13px] dark:border-teal-500/30 dark:bg-teal-500/10"
+                                className="flex items-center gap-2 rounded-md border border-teal-200/70 bg-teal-50/60 px-2.5 py-1.5 text-[13px] dark:border-teal-500/30 dark:bg-teal-500/10"
                               >
-                                <span className="min-w-0 truncate">{file.name}</span>
+                                <FileText className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300" />
+                                <span className="min-w-0 flex-1 truncate">{file.name}</span>
                                 <Button
                                   type="button"
                                   variant="ghost"
-                                  size="sm"
-                                  className="h-7 px-2"
+                                  size="icon"
+                                  className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
                                   onClick={() => removePrescriptionFile(l.listingId, index)}
+                                  aria-label={`Remove ${file.name}`}
                                 >
-                                  Remove
+                                  <Trash2 className="h-4 w-4" />
                                 </Button>
                               </li>
                             ))}
@@ -607,7 +624,7 @@ const CustomerCheckout = () => {
                               accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp"
                               className="sr-only"
                               multiple
-                              disabled={!acceptedPrescriptionLegal}
+                              disabled={!prescriptionConsentAgreed}
                               onChange={(e) => {
                                 if (e.target.files?.length) addPrescriptionFiles(l.listingId, e.target.files);
                                 e.target.value = "";
@@ -618,7 +635,7 @@ const CustomerCheckout = () => {
                               variant="outline"
                               size="sm"
                               className="h-8"
-                              disabled={!acceptedPrescriptionLegal}
+                              disabled={!prescriptionConsentAgreed}
                               onClick={() => document.getElementById(`checkout-rx-${l.listingId}`)?.click()}
                             >
                               <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -626,7 +643,7 @@ const CustomerCheckout = () => {
                             </Button>
                             <TakePhotoButton
                               className="h-8"
-                              disabled={!acceptedPrescriptionLegal}
+                              disabled={!prescriptionConsentAgreed}
                               onFile={(file) => addPrescriptionFiles(l.listingId, [file])}
                             />
                           </div>
@@ -836,8 +853,9 @@ const CustomerCheckout = () => {
                 <LegalAgreeCheckbox
                   surface="customer_web"
                   screen="prescription"
-                  agreed={acceptedPrescriptionLegal}
+                  agreed={prescriptionConsentAgreed}
                   onAgreedChange={setAcceptedPrescriptionLegal}
+                  disabled={prescriptionConsentLocked}
                   prefix="I consent to the"
                   id="checkout-privacy-health"
                 />
@@ -870,7 +888,7 @@ const CustomerCheckout = () => {
                 || quoteLoading
                 || (!!appliedDiscountCode && !!quote?.discountMessage)
                 || !acceptedLegal
-                || (sharingHealthData && !acceptedPrescriptionLegal)
+                || (sharingHealthData && !prescriptionConsentAgreed)
               }
               onClick={() => {
                 placeMutation.mutate();

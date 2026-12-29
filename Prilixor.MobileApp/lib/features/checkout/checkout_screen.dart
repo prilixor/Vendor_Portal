@@ -275,8 +275,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _lineHasHealth(CartLineModel line) =>
       _prescriptionFiles[line.listingId]?.isNotEmpty ?? false;
 
+  bool get _hasPrescriptionFiles =>
+      _prescriptionFiles.values.any((files) => files.isNotEmpty);
+
+  bool get _prescriptionConsentLocked => _hasPrescriptionFiles;
+
+  bool get _prescriptionConsentAgreed =>
+      _prescriptionConsentLocked || _acceptedPrescriptionLegal;
+
+  void _removePrescriptionFile(String listingId, int index) {
+    setState(() {
+      final next = [...(_prescriptionFiles[listingId] ?? const <PendingPrescriptionFile>[])]
+        ..removeAt(index);
+      _prescriptionFiles[listingId] = next;
+      if (!_hasPrescriptionFiles) {
+        _acceptedPrescriptionLegal = false;
+      }
+    });
+  }
+
   Future<void> _pickPrescription(String listingId) async {
-    if (!_acceptedPrescriptionLegal) {
+    if (!_prescriptionConsentAgreed) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please agree to the Privacy Policy before uploading a prescription.')),
       );
@@ -641,11 +660,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               children: [
                                 LegalAgreeCheckbox(
                                   screen: 'prescription',
-                                  value: _acceptedPrescriptionLegal,
+                                  value: _prescriptionConsentAgreed,
                                   onChanged: (value) => setState(() => _acceptedPrescriptionLegal = value),
                                   prefix: 'I consent to the',
+                                  enabled: !_prescriptionConsentLocked,
                                 ),
-                                if (!_acceptedPrescriptionLegal) ...[
+                                if (!_prescriptionConsentAgreed) ...[
                                   const SizedBox(height: 6),
                                   Text(
                                     'Agree to the Privacy Policy before a prescription can be uploaded.',
@@ -666,38 +686,45 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                   if (files.isNotEmpty) ...[
                                     const SizedBox(height: 8),
                                     ...files.asMap().entries.map((entry) => Padding(
-                                      padding: const EdgeInsets.only(bottom: 4),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              entry.value.name,
-                                              style: TextStyle(color: colors.textSecondary, fontSize: 12),
-                                              overflow: TextOverflow.ellipsis,
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Container(
+                                        padding: const EdgeInsets.fromLTRB(10, 4, 2, 4),
+                                        decoration: BoxDecoration(
+                                          color: colors.accent.withValues(alpha: 0.08),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(color: colors.accent.withValues(alpha: 0.28)),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.description_outlined, size: 18, color: colors.accent),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                entry.value.name,
+                                                style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
                                             ),
-                                          ),
-                                          TextButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                final next = [...files]..removeAt(entry.key);
-                                                _prescriptionFiles[line.listingId] = next;
-                                              });
-                                            },
-                                            child: Text('Remove', style: TextStyle(color: colors.textMuted, fontSize: 12)),
-                                          ),
-                                        ],
+                                            IconButton(
+                                              tooltip: 'Remove prescription',
+                                              visualDensity: VisualDensity.compact,
+                                              onPressed: () => _removePrescriptionFile(line.listingId, entry.key),
+                                              icon: Icon(Icons.delete_outline, color: colors.textMuted),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     )),
                                   ],
                                   if (files.length < 3)
                                     TextButton(
-                                      onPressed: _acceptedPrescriptionLegal
+                                      onPressed: _prescriptionConsentAgreed
                                           ? () => _pickPrescription(line.listingId)
                                           : null,
                                       child: Text(
                                         files.isEmpty ? 'Upload prescription' : 'Add another file',
                                         style: TextStyle(
-                                          color: _acceptedPrescriptionLegal ? colors.accent : colors.textMuted,
+                                          color: _prescriptionConsentAgreed ? colors.accent : colors.textMuted,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
@@ -962,9 +989,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 8),
                     LegalAgreeCheckbox(
                       screen: 'prescription',
-                      value: _acceptedPrescriptionLegal,
+                      value: _prescriptionConsentAgreed,
                       onChanged: (value) => setState(() => _acceptedPrescriptionLegal = value),
                       prefix: 'I consent to the',
+                      enabled: !_prescriptionConsentLocked,
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -1026,7 +1054,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               (quote.discountMessage?.isNotEmpty ?? false)) ||
                           !_acceptedLegal ||
                           (cart.lines.any((l) => l.prescriptionRequired && _lineHasHealth(l)) &&
-                              !_acceptedPrescriptionLegal)
+                              !_prescriptionConsentAgreed)
                       ? null
                       : () async {
                           if (_deliveryOption != 'vendor_pickup' &&
@@ -1047,7 +1075,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             acceptedLegal: _acceptedLegal,
                             acceptedPrescriptionLegal: cart.lines.any((l) =>
                                     l.prescriptionRequired && _lineHasHealth(l)) &&
-                                _acceptedPrescriptionLegal,
+                                _prescriptionConsentAgreed,
                             discountCode: _appliedDiscountCode,
                           );
 
