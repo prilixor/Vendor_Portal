@@ -18,6 +18,10 @@ class ApiClient {
   bool _isRefreshing = false;
   final List<Completer<String?>> _refreshWaiters = [];
 
+  /// In-memory JWT so image tags can attach `access_token` without waiting on storage.
+  String? _cachedAccessToken;
+  String? get cachedAccessToken => _cachedAccessToken;
+
   // [AppUrls.apiBaseUrl] uses local API on Flutter Web localhost (avoids prod CORS).
   final String baseUrl = AppUrls.apiBaseUrl;
 
@@ -37,7 +41,7 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token = await _storage.read(key: 'jwt_token');
+          final token = await _resolveAccessToken();
           if (token != null && token.trim().isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
@@ -82,7 +86,28 @@ class ApiClient {
     );
   }
 
+  Future<String?> _resolveAccessToken() async {
+    final cached = _cachedAccessToken;
+    if (cached != null && cached.trim().isNotEmpty) return cached;
+    final stored = await _storage.read(key: 'jwt_token');
+    if (stored != null && stored.trim().isNotEmpty) {
+      _cachedAccessToken = stored;
+      return stored;
+    }
+    return null;
+  }
+
+  void setAccessToken(String? token) {
+    final trimmed = token?.trim();
+    _cachedAccessToken = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  void clearAccessToken() {
+    _cachedAccessToken = null;
+  }
+
   Future<void> _forceSessionExpired() async {
+    clearAccessToken();
     await _storage.delete(key: 'jwt_token');
     await _storage.delete(key: 'refresh_token');
     onSessionExpired?.call();
@@ -129,6 +154,7 @@ class ApiClient {
         final newToken = data['token']?.toString();
         final newRefresh = data['refreshToken']?.toString();
         if (newToken != null && newToken.isNotEmpty) {
+          setAccessToken(newToken);
           await _storage.write(key: 'jwt_token', value: newToken);
           if (newRefresh != null && newRefresh.isNotEmpty) {
             await _storage.write(key: 'refresh_token', value: newRefresh);

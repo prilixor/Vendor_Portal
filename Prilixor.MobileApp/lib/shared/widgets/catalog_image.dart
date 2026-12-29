@@ -76,7 +76,16 @@ class CatalogImage extends StatelessWidget {
     }
 
     if (borderRadius != null) {
-      return ClipRRect(borderRadius: borderRadius!, child: child);
+      child = ClipRRect(borderRadius: borderRadius!, child: child);
+    }
+    final boundedWidth = width != null && width!.isFinite;
+    final boundedHeight = height != null && height!.isFinite;
+    if (boundedWidth || boundedHeight) {
+      child = SizedBox(
+        width: boundedWidth ? width : null,
+        height: boundedHeight ? height : null,
+        child: child,
+      );
     }
     return child;
   }

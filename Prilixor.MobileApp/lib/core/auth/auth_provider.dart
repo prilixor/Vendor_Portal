@@ -64,6 +64,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     if (!JwtDecoder.isExpired(token)) {
+      _apiClient.setAccessToken(token);
       _isAuthenticated = true;
       return true;
     }
@@ -98,6 +99,7 @@ class AuthProvider extends ChangeNotifier {
         final newToken = data['token']?.toString();
         final newRefresh = data['refreshToken']?.toString();
         if (newToken != null && newToken.isNotEmpty) {
+          _apiClient.setAccessToken(newToken);
           await _storage.write(key: 'jwt_token', value: newToken);
           if (newRefresh != null && newRefresh.isNotEmpty) {
             await _storage.write(key: 'refresh_token', value: newRefresh);
@@ -140,6 +142,7 @@ class AuthProvider extends ChangeNotifier {
           await _storage.write(key: 'refresh_token', value: refreshToken);
         }
 
+        _apiClient.setAccessToken(token?.toString());
         _isAuthenticated = true;
         _isLoading = false;
         notifyListeners();
@@ -169,6 +172,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _apiClient.clearAccessToken();
     await _storage.delete(key: 'jwt_token');
     await _storage.delete(key: 'refresh_token');
     await _storage.delete(key: 'locationPromptDismissed');
@@ -296,6 +300,7 @@ class AuthProvider extends ChangeNotifier {
           if (refreshToken != null && refreshToken.isNotEmpty) {
             await _storage.write(key: 'refresh_token', value: refreshToken);
           }
+          _apiClient.setAccessToken(token);
           _isAuthenticated = true;
           _isLoading = false;
           notifyListeners();

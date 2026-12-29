@@ -17,6 +17,7 @@ import '../../core/models/order_action_model.dart';
 import '../../core/models/medical_model.dart';
 import '../../core/models/order_image_request_model.dart';
 import '../../core/utils/customer_photo_picker.dart';
+import '../../core/utils/media_url.dart';
 import '../../core/utils/platform_file_payload.dart';
 import '../../core/utils/gst_label.dart';
 import '../../core/utils/rental_period.dart';
@@ -1966,7 +1967,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> with WidgetsBindi
       });
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? 'Prescription uploaded.' : 'Unable to upload prescription.')),
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Prescription uploaded.'
+              : (provider.prescriptionUploadError ?? 'Unable to upload prescription.'),
+        ),
+        backgroundColor: ok ? null : Colors.redAccent,
+      ),
     );
   }
 
@@ -3075,7 +3083,8 @@ class _OrderPrescriptionCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
                   onTap: () {
-                    final uri = Uri.tryParse(file.fileUrl);
+                    final resolved = resolveMediaUrl(file.fileUrl) ?? file.fileUrl;
+                    final uri = Uri.tryParse(resolved);
                     if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
                   },
                   borderRadius: BorderRadius.circular(12),

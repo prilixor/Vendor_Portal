@@ -5,6 +5,9 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../theme.dart';
+import 'pick_prescription_web_stub.dart'
+    if (dart.library.js_interop) 'pick_prescription_web.dart'
+    if (dart.library.html) 'pick_prescription_web.dart';
 
 enum CustomerPhotoPickSource { camera, gallery }
 
@@ -374,6 +377,10 @@ Future<PlatformFile?> pickCustomerPrescriptionFile({
     );
     if (photo == null) return null;
     return _platformFileFromXFile(photo);
+  }
+
+  if (kIsWeb) {
+    return pickPrescriptionFileOnWeb();
   }
 
   return FilePicker.pickFile(

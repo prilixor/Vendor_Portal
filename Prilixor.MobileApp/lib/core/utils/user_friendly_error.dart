@@ -60,6 +60,13 @@ const Map<String, String> _mappedMessages = {
   'directory.doctor_not_found':
       'No doctor found for this Unique ID. Please check the ID and try again.',
   'directory.doctor_code_required': 'Enter the doctor\'s Unique ID',
+  'customers.prescriptions.invalid_type': 'Only JPEG, PNG, WebP, or PDF files are allowed.',
+  'customers.prescriptions.too_large': 'File must be at most 5 MB.',
+  'customers.prescriptions.status_locked':
+      'A prescription can only be added before the order is delivered or closed.',
+  'customers.prescriptions.max': 'You can upload at most 3 prescription files.',
+  'customers.prescriptions.not_required': 'This product does not require a prescription.',
+  'customers.prescriptions.missing_file': 'Prescription file is required.',
 };
 
 final RegExp _codePattern = RegExp(

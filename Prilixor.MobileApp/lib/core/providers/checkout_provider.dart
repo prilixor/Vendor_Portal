@@ -31,6 +31,11 @@ class CheckoutProvider extends ChangeNotifier {
   List<Map<String, dynamic>> _failedLines = [];
   List<Map<String, dynamic>> get failedLines => _failedLines;
 
+  bool _prescriptionUploadFailed = false;
+  bool get prescriptionUploadFailed => _prescriptionUploadFailed;
+  String? _prescriptionUploadError;
+  String? get prescriptionUploadError => _prescriptionUploadError;
+
   void clearState() {
     _productDetail = null;
     _quote = null;
@@ -134,7 +139,11 @@ class CheckoutProvider extends ChangeNotifier {
         path: file.path,
         bytes: file.bytes,
       );
-      if (multipart == null) return false;
+      if (multipart == null) {
+        _prescriptionUploadFailed = true;
+        _prescriptionUploadError = 'Could not read that file. Try another image or PDF.';
+        return false;
+      }
       final form = FormData.fromMap({
         'file': multipart,
         'acceptedPrescriptionLegal': acceptedPrescriptionLegal ? 'true' : 'false',
@@ -145,8 +154,21 @@ class CheckoutProvider extends ChangeNotifier {
         '/customers/me/orders/$orderId/prescriptions',
         data: form,
       );
-      return response.statusCode == 200;
+      if (response.statusCode == 200) return true;
+      _prescriptionUploadFailed = true;
+      _prescriptionUploadError = 'Unable to upload prescription.';
+      return false;
+    } on DioException catch (e) {
+      _prescriptionUploadFailed = true;
+      _prescriptionUploadError = userFriendlyDioMessage(
+        e.response?.data,
+        e.message,
+        'Unable to upload prescription.',
+      );
+      return false;
     } catch (_) {
+      _prescriptionUploadFailed = true;
+      _prescriptionUploadError = 'Unable to upload prescription.';
       return false;
     }
   }
@@ -231,6 +253,8 @@ class CheckoutProvider extends ChangeNotifier {
     _isPlacingOrder = true;
     _errorMessage = null;
     _failedLines = [];
+    _prescriptionUploadFailed = false;
+    _prescriptionUploadError = null;
     notifyListeners();
 
     try {
@@ -406,6 +430,8 @@ class CheckoutProvider extends ChangeNotifier {
     _isPlacingOrder = true;
     _errorMessage = null;
     _failedLines = [];
+    _prescriptionUploadFailed = false;
+    _prescriptionUploadError = null;
     notifyListeners();
 
     try {

@@ -1092,6 +1092,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                           _activeCheckoutSessionId = session.checkoutSessionId;
 
+                          if (provider.prescriptionUploadFailed) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  provider.prescriptionUploadError ??
+                                      'Order placed, but the prescription could not be uploaded. You can add it from the order page.',
+                                ),
+                                backgroundColor: Colors.redAccent,
+                              ),
+                            );
+                          }
+
                           if (session.opensHostedPayment) {
                             setState(() => _openingPayment = true);
                             Provider.of<CartProvider>(context, listen: false).clearCart();

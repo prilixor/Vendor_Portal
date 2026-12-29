@@ -5,6 +5,7 @@ import '../models/order_model.dart';
 import '../models/order_action_model.dart';
 import '../models/order_image_request_model.dart';
 import '../utils/platform_file_payload.dart';
+import '../utils/user_friendly_error.dart';
 
 class OrderDetailProvider extends ChangeNotifier {
   final ApiClient _apiClient = ApiClient();
@@ -53,6 +54,8 @@ class OrderDetailProvider extends ChangeNotifier {
   List<PrescriptionFileModel> get prescriptionFiles => List.unmodifiable(_prescriptionFiles);
   String? _prescriptionOrderId;
   bool prescriptionsReadyFor(String orderId) => _prescriptionOrderId == orderId;
+  String? _prescriptionUploadError;
+  String? get prescriptionUploadError => _prescriptionUploadError;
   bool _prescriptionLoading = false;
   bool get prescriptionLoading => _prescriptionLoading;
 
@@ -492,13 +495,17 @@ class OrderDetailProvider extends ChangeNotifier {
     List<int>? bytes,
     bool acceptedPrescriptionLegal = false,
   }) async {
+    _prescriptionUploadError = null;
     try {
       final multipart = await multipartFromPickedFile(
         fileName: fileName,
         path: path,
         bytes: bytes,
       );
-      if (multipart == null) return false;
+      if (multipart == null) {
+        _prescriptionUploadError = 'Could not read that file. Try another image or PDF.';
+        return false;
+      }
       final form = FormData.fromMap({
         'file': multipart,
         'acceptedPrescriptionLegal': acceptedPrescriptionLegal ? 'true' : 'false',
@@ -513,7 +520,16 @@ class OrderDetailProvider extends ChangeNotifier {
         await fetchPrescriptions(orderId, silent: true);
         return true;
       }
-    } catch (_) {}
+      _prescriptionUploadError = 'Unable to upload prescription.';
+    } on DioException catch (e) {
+      _prescriptionUploadError = userFriendlyDioMessage(
+        e.response?.data,
+        e.message,
+        'Unable to upload prescription.',
+      );
+    } catch (_) {
+      _prescriptionUploadError = 'Unable to upload prescription.';
+    }
     return false;
   }
 

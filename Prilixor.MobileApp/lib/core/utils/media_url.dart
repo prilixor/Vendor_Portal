@@ -1,5 +1,28 @@
 import '../api/api_client.dart';
 
+/// Locked upload folders cannot be opened by a bare `<img>` / browser GET.
+String withUploadAccessToken(String url) {
+  final lower = url.toLowerCase();
+  final sensitive = lower.contains('/documents/') ||
+      lower.contains('/support/') ||
+      lower.contains('/prescriptions/') ||
+      lower.contains('/product-documents/') ||
+      lower.contains('/order-images/');
+  if (!sensitive) return url;
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+  final token = ApiClient().cachedAccessToken;
+  if (token == null || token.trim().isEmpty) return url;
+  try {
+    final uri = Uri.parse(url);
+    final params = Map<String, String>.from(uri.queryParameters);
+    params['access_token'] = token;
+    return uri.replace(queryParameters: params).toString();
+  } catch (_) {
+    final join = url.contains('?') ? '&' : '?';
+    return '$url${join}access_token=${Uri.encodeQueryComponent(token)}';
+  }
+}
+
 /// Resolves catalog/media URLs for Mobile.
 ///
 /// Relative `/api/...` paths are rewritten to the absolute API base
@@ -10,19 +33,19 @@ String? resolveMediaUrl(String? raw) {
   if (url.isEmpty || url.toLowerCase() == 'null') return null;
 
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
-    return url;
+    return withUploadAccessToken(url);
   }
 
   final apiBase = ApiClient().baseUrl; // production: https://api.blinksmed.com/api
   final origin = apiBase.replaceFirst(RegExp(r'/api/?$', caseSensitive: false), '');
 
   if (url.startsWith('/api/') || url == '/api') {
-    return '$origin$url';
+    return withUploadAccessToken('$origin$url');
   }
   if (url.startsWith('/')) {
-    return '$origin$url';
+    return withUploadAccessToken('$origin$url');
   }
-  return '$apiBase/${url.replaceFirst(RegExp(r'^/+'), '')}';
+  return withUploadAccessToken('$apiBase/${url.replaceFirst(RegExp(r'^/+'), '')}');
 }
 
 /// Rental tier icons — keep S3 presigned URLs intact; rewrite only same-API relative paths.
