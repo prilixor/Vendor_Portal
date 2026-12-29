@@ -10,6 +10,26 @@ import 'open_document_bytes_stub.dart'
 
 /// Resolves catalog/media URLs for Vendor mobile (same rules as Customer app).
 /// Relative `/api/...` paths use [ApiClient.baseUrl] (`https://api.blinksmed.com/api` in production).
+/// S3/CDN signed links break if any query parameter is added after signing.
+bool isPresignedStorageUrl(String url) {
+  final lower = url.toLowerCase();
+  if (lower.contains('x-amz-signature=') ||
+      lower.contains('x-amz-algorithm=') ||
+      lower.contains('x-amz-credential=')) {
+    return true;
+  }
+  try {
+    final uri = Uri.parse(url);
+    final host = uri.host.toLowerCase();
+    if (host.isEmpty) return false;
+    return host.endsWith('.amazonaws.com') ||
+        host.contains('.s3.') ||
+        host.endsWith('.cloudfront.net');
+  } catch (_) {
+    return lower.contains('amazonaws.com') || lower.contains('.s3.');
+  }
+}
+
 String withUploadAccessToken(String url) {
   final lower = url.toLowerCase();
   final sensitive = lower.contains('/documents/') ||
@@ -18,6 +38,7 @@ String withUploadAccessToken(String url) {
       lower.contains('/product-documents/') ||
       lower.contains('/order-images/');
   if (!sensitive) return url;
+  if (isPresignedStorageUrl(url)) return url;
   final token = ApiClient().cachedAccessToken;
   if (token == null || token.trim().isEmpty) return url;
   try {

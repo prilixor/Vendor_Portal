@@ -1,5 +1,25 @@
 import '../api/api_client.dart';
 
+/// S3/CDN signed links break if any query parameter is added after signing.
+bool isPresignedStorageUrl(String url) {
+  final lower = url.toLowerCase();
+  if (lower.contains('x-amz-signature=') ||
+      lower.contains('x-amz-algorithm=') ||
+      lower.contains('x-amz-credential=')) {
+    return true;
+  }
+  try {
+    final uri = Uri.parse(url);
+    final host = uri.host.toLowerCase();
+    if (host.isEmpty) return false;
+    return host.endsWith('.amazonaws.com') ||
+        host.contains('.s3.') ||
+        host.endsWith('.cloudfront.net');
+  } catch (_) {
+    return lower.contains('amazonaws.com') || lower.contains('.s3.');
+  }
+}
+
 /// Locked upload folders cannot be opened by a bare `<img>` / browser GET.
 String withUploadAccessToken(String url) {
   final lower = url.toLowerCase();
@@ -10,6 +30,7 @@ String withUploadAccessToken(String url) {
       lower.contains('/order-images/');
   if (!sensitive) return url;
   if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+  if (isPresignedStorageUrl(url)) return url;
   final token = ApiClient().cachedAccessToken;
   if (token == null || token.trim().isEmpty) return url;
   try {
