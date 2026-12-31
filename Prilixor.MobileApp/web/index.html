@@ -121,7 +121,7 @@
       </div>
       <img class="boot-tile" src="loader_mark.png?v=20260819s" alt="" width="54" height="54" />
     </div>
-    <span>Loading BlinksMed…</span>
+    <span id="boot-label">Loading BlinksMed…</span>
   </div>
   <script>
     (function () {
@@ -135,7 +135,7 @@
       }
       window.addEventListener('flutter-first-frame', dismissBootSplash, { once: true });
       window.setTimeout(function () {
-        var label = document.querySelector('#boot-splash span');
+        var label = document.getElementById('boot-label');
         if (label && document.getElementById('boot-splash')) {
           label.textContent = 'Still loading BlinksMed…';
         }

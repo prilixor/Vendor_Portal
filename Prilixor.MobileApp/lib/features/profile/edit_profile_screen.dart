@@ -51,14 +51,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!_initialized) {
         _nameController.text = profile.name;
         _emailController.text = profile.email.trim();
-        _phoneController.text = IndianMobilePhone.normalizeDigits(profile.phoneNumber);
+        _phoneController.text = IndianMobilePhone.normalizeDigits(
+          profile.phoneNumber,
+        );
         _initialized = true;
       }
       final digits = IndianMobilePhone.normalizeDigits(_phoneController.text);
       final saved = IndianMobilePhone.normalizeDigits(profile.phoneNumber);
-      _phoneVerified = profile.isPhoneVerified &&
-          saved.isNotEmpty &&
-          digits == saved;
+      _phoneVerified =
+          profile.isPhoneVerified && saved.isNotEmpty && digits == saved;
     }
   }
 
@@ -79,7 +80,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       nameErr = 'Please enter your full name.';
     }
 
-    final profile = Provider.of<ProfileProvider>(context, listen: false).profile;
+    final profile = Provider.of<ProfileProvider>(
+      context,
+      listen: false,
+    ).profile;
     final hasStoredEmail = profile?.email.trim().isNotEmpty ?? false;
     final emailText = _emailController.text.trim();
     String? emailErr;
@@ -134,7 +138,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (!mounted) return;
     if ((bytes == null || bytes.isEmpty) && (path == null || path.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not read that photo. Try another image.')),
+        const SnackBar(
+          content: Text('Could not read that photo. Try another image.'),
+        ),
       );
       return;
     }
@@ -147,19 +153,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok ? 'Profile photo updated.' : (provider.errorMessage ?? 'Failed to upload photo.')),
+        content: Text(
+          ok
+              ? 'Profile photo updated.'
+              : (provider.errorMessage ?? 'Failed to upload photo.'),
+        ),
         backgroundColor: ok ? Colors.green : Colors.redAccent,
       ),
     );
   }
 
   Future<void> _removeProfilePhoto() async {
+    final confirmed = await confirmRemoveProfilePhoto(context);
+    if (!confirmed || !mounted) return;
     final provider = Provider.of<ProfileProvider>(context, listen: false);
     final ok = await provider.removeProfilePhoto();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok ? 'Profile photo removed.' : (provider.errorMessage ?? 'Failed to remove photo.')),
+        content: Text(
+          ok
+              ? 'Profile photo removed.'
+              : (provider.errorMessage ?? 'Failed to remove photo.'),
+        ),
         backgroundColor: ok ? Colors.green : Colors.redAccent,
       ),
     );
@@ -190,11 +206,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     final phoneRaw = _phoneController.text.trim();
-    final phone = phoneRaw.isEmpty ? '' : IndianMobilePhone.normalizeDigits(phoneRaw);
+    final phone = phoneRaw.isEmpty
+        ? ''
+        : IndianMobilePhone.normalizeDigits(phoneRaw);
     final provider = Provider.of<ProfileProvider>(context, listen: false);
     final currentProfile = provider.profile;
     final hasStoredEmail = currentProfile?.email.trim().isNotEmpty ?? false;
-    final emailToAdd = !hasStoredEmail && _emailController.text.trim().isNotEmpty
+    final emailToAdd =
+        !hasStoredEmail && _emailController.text.trim().isNotEmpty
         ? _emailController.text.trim()
         : null;
 
@@ -217,8 +236,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             addedEmail
                 ? 'Profile updated. Check your inbox to verify the new email.'
                 : (hasPhone && !isVerified
-                    ? 'Profile updated. Verify your phone to enable SMS alerts.'
-                    : 'Profile updated.'),
+                      ? 'Profile updated. Verify your phone to enable SMS alerts.'
+                      : 'Profile updated.'),
           ),
           backgroundColor: Colors.green,
         ),
@@ -238,14 +257,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) {
     final provider = Provider.of<ProfileProvider>(context);
     final profile = provider.profile;
-    final normalizedPhone = IndianMobilePhone.normalizeDigits(_phoneController.text);
+    final normalizedPhone = IndianMobilePhone.normalizeDigits(
+      _phoneController.text,
+    );
     final isValidPhone = IndianMobilePhone.isValid(normalizedPhone);
     final colors = context.appColors;
 
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
-        title: Text('Edit Profile', style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          'Edit Profile',
+          style: TextStyle(color: colors.textPrimary),
+        ),
         backgroundColor: colors.background,
         elevation: 0,
         iconTheme: IconThemeData(color: colors.textPrimary),
@@ -263,33 +287,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         photoUrl: profile.profilePhotoUrl,
                         fallbackText: profile.name,
                         onTap: provider.isLoading ? null : _pickProfilePhoto,
+                        onRemove: provider.isLoading
+                            ? null
+                            : _removeProfilePhoto,
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        TextButton(
-                          onPressed: provider.isLoading ? null : _pickProfilePhoto,
-                          child: Text(
-                            (profile.profilePhotoUrl ?? '').trim().isEmpty ? 'Upload photo' : 'Change photo',
-                          ),
-                        ),
-                        if ((profile.profilePhotoUrl ?? '').trim().isNotEmpty)
-                          TextButton(
-                            onPressed: provider.isLoading ? null : _removeProfilePhoto,
-                            child: const Text('Remove photo'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
                     const RequiredFieldsNote(),
                     TextField(
                       controller: _nameController,
                       style: TextStyle(color: colors.textPrimary),
                       textCapitalization: TextCapitalization.words,
                       onChanged: (_) {
-                        if (_nameError != null) setState(() => _nameError = null);
+                        if (_nameError != null)
+                          setState(() => _nameError = null);
                       },
                       decoration: requiredInputDecoration(
                         context,
@@ -315,7 +326,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 keyboardType: TextInputType.emailAddress,
                                 style: TextStyle(color: colors.textPrimary),
                                 onChanged: (_) {
-                                  if (_emailError != null) setState(() => _emailError = null);
+                                  if (_emailError != null)
+                                    setState(() => _emailError = null);
                                 },
                                 decoration: requiredInputDecoration(
                                   context,
@@ -333,7 +345,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     child: TextFormField(
                                       initialValue: profile.email,
                                       readOnly: true,
-                                      style: TextStyle(color: colors.textSecondary),
+                                      style: TextStyle(
+                                        color: colors.textSecondary,
+                                      ),
                                       decoration: requiredInputDecoration(
                                         context,
                                         label: 'Email',
@@ -349,22 +363,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       child: OutlinedButton(
                                         onPressed: _isResendingEmail
                                             ? null
-                                            : () => _resendVerificationEmail(profile.email),
+                                            : () => _resendVerificationEmail(
+                                                profile.email,
+                                              ),
                                         style: OutlinedButton.styleFrom(
-                                          foregroundColor: const Color(0xFF6C63FF),
-                                          side: const BorderSide(color: Color(0xFF6C63FF)),
+                                          foregroundColor: const Color(
+                                            0xFF6C63FF,
+                                          ),
+                                          side: const BorderSide(
+                                            color: Color(0xFF6C63FF),
+                                          ),
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(12),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
                                         child: _isResendingEmail
                                             ? const SizedBox(
                                                 height: 18,
                                                 width: 18,
-                                                child: CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  color: Color(0xFF6C63FF),
-                                                ),
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Color(0xFF6C63FF),
+                                                    ),
                                               )
                                             : const Text(
                                                 'Resend verify',
@@ -385,8 +408,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   !emailLocked
                                       ? "Optional. Add an email to sign in with email/password and receive email alerts. We'll send a verification link."
                                       : (emailVerified
-                                          ? 'Verified email on this account.'
-                                          : 'Email added but not verified yet — open the link we sent, or resend.'),
+                                            ? 'Verified email on this account.'
+                                            : 'Email added but not verified yet — open the link we sent, or resend.'),
                                   style: TextStyle(
                                     color: emailVerified
                                         ? const Color(0xFF10B981)
@@ -413,13 +436,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 label: 'Phone',
                                 errorText: _phoneError,
                                 onChanged: (_) {
-                                  final digits = IndianMobilePhone.normalizeDigits(
-                                    _phoneController.text,
-                                  );
-                                  final saved = IndianMobilePhone.normalizeDigits(
-                                    profile.phoneNumber,
-                                  );
-                                  final stillVerified = profile.isPhoneVerified &&
+                                  final digits =
+                                      IndianMobilePhone.normalizeDigits(
+                                        _phoneController.text,
+                                      );
+                                  final saved =
+                                      IndianMobilePhone.normalizeDigits(
+                                        profile.phoneNumber,
+                                      );
+                                  final stillVerified =
+                                      profile.isPhoneVerified &&
                                       saved.isNotEmpty &&
                                       digits == saved;
                                   setState(() {
@@ -430,38 +456,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ),
                             ),
                             if (_phoneOtpEnabled) ...[
-                            const SizedBox(width: 8),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 28),
-                              child: SizedBox(
-                                height: 52,
-                                child: OutlinedButton(
-                                  onPressed: (!isValidPhone || _phoneVerified)
-                                      ? null
-                                      : _verifyPhoneSms,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: _phoneVerified
-                                        ? const Color(0xFF10B981)
-                                        : const Color(0xFF6C63FF),
-                                    side: BorderSide(
-                                      color: _phoneVerified
+                              const SizedBox(width: 8),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 28),
+                                child: SizedBox(
+                                  height: 52,
+                                  child: OutlinedButton(
+                                    onPressed: (!isValidPhone || _phoneVerified)
+                                        ? null
+                                        : _verifyPhoneSms,
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: _phoneVerified
                                           ? const Color(0xFF10B981)
                                           : const Color(0xFF6C63FF),
+                                      side: BorderSide(
+                                        color: _phoneVerified
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFF6C63FF),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    _phoneVerified ? 'Verified' : 'Verify SMS',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 13,
+                                    child: Text(
+                                      _phoneVerified
+                                          ? 'Verified'
+                                          : 'Verify SMS',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
                             ],
                           ],
                         ),
@@ -472,9 +500,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               _phoneVerified
                                   ? 'Verified - SMS order updates can be delivered.'
                                   : _phoneOtpEnabled
-                                      ? '10-digit Indian mobile starting with 6-9. Verify to enable SMS alerts.'
-                                      : '10-digit Indian mobile starting with 6-9.',
-                              style: const TextStyle(color: Colors.white38, fontSize: 11),
+                                  ? '10-digit Indian mobile starting with 6-9. Verify to enable SMS alerts.'
+                                  : '10-digit Indian mobile starting with 6-9.',
+                              style: const TextStyle(
+                                color: Colors.white38,
+                                fontSize: 11,
+                              ),
                             ),
                           ),
                       ],
@@ -486,17 +517,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         onPressed: provider.isLoading ? null : _save,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF6C63FF),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
                         child: provider.isLoading
                             ? const SizedBox(
                                 width: 22,
                                 height: 22,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text(
                                 'Save changes',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
                               ),
                       ),
                     ),

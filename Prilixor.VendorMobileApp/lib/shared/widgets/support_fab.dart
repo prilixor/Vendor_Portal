@@ -9,9 +9,8 @@ import '../../features/support/support_chat_screen.dart';
 /// Profile → BlinksMed Support.
 class SupportFab extends StatelessWidget {
   final int unreadCount;
-  final bool compact;
 
-  const SupportFab({super.key, this.unreadCount = 0, this.compact = false});
+  const SupportFab({super.key, this.unreadCount = 0});
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +18,7 @@ class SupportFab extends StatelessWidget {
     final badgeLabel = unreadCount > 9 ? '9+' : '$unreadCount';
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 28, right: 4),
+      padding: const EdgeInsets.only(bottom: 8, right: 4),
       child: FloatingActionButton(
         onPressed: () {
           Navigator.of(context).push(
@@ -30,7 +29,6 @@ class SupportFab extends StatelessWidget {
             ),
           );
         },
-        mini: compact,
         backgroundColor: const Color(0xFF6C63FF),
         tooltip: showBadge
             ? '$unreadCount support ${unreadCount == 1 ? 'reply' : 'replies'}'
@@ -39,7 +37,7 @@ class SupportFab extends StatelessWidget {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            Icon(Icons.support_agent_rounded, size: compact ? 22 : 28),
+            const Icon(Icons.support_agent_rounded, size: 28),
             if (showBadge)
               Positioned(
                 top: -2,

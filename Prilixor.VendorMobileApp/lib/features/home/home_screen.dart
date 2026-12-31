@@ -166,8 +166,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final shellBannerVisible =
         PendingApprovalBanner.isVisible(profile, onboarding);
     final colors = context.appColors;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final rightPad = screenWidth < 400 ? 76.0 : 88.0;
 
     return RefreshIndicator(
       color: AppTheme.accent,
@@ -181,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView(
               controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16, 8, rightPad, 168),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
               children: [
                 _HeroHeader(
                   businessName: name,

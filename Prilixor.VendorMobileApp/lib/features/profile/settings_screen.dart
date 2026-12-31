@@ -39,21 +39,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _phoneOtpEnabled = enabled);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final vendorId =
-          Provider.of<AuthProvider>(context, listen: false).vendorId;
+      final vendorId = Provider.of<AuthProvider>(
+        context,
+        listen: false,
+      ).vendorId;
       if (vendorId == null) return;
-      final provider =
-          Provider.of<VendorProfileProvider>(context, listen: false);
+      final provider = Provider.of<VendorProfileProvider>(
+        context,
+        listen: false,
+      );
       await provider.fetchProfile(vendorId);
       if (!mounted) return;
       final profile = provider.profile;
       final auth = Provider.of<AuthProvider>(context, listen: false);
-      _nameController.text =
-          profile?.ownerName.isNotEmpty == true
-              ? profile!.ownerName
-              : (auth.displayName ?? '');
-      _phoneController.text =
-          IndianMobilePhone.normalizeDigits(profile?.supportPhone ?? '');
+      _nameController.text = profile?.ownerName.isNotEmpty == true
+          ? profile!.ownerName
+          : (auth.displayName ?? '');
+      _phoneController.text = IndianMobilePhone.normalizeDigits(
+        profile?.supportPhone ?? '',
+      );
       _phoneVerified = profile?.isPhoneVerified ?? false;
       setState(() {});
     });
@@ -79,11 +83,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (verified == true && mounted) {
       setState(() => _phoneVerified = true);
-      final vendorId =
-          Provider.of<AuthProvider>(context, listen: false).vendorId;
+      final vendorId = Provider.of<AuthProvider>(
+        context,
+        listen: false,
+      ).vendorId;
       if (vendorId != null) {
-        await Provider.of<VendorProfileProvider>(context, listen: false)
-            .fetchProfile(vendorId);
+        await Provider.of<VendorProfileProvider>(
+          context,
+          listen: false,
+        ).fetchProfile(vendorId);
       }
     }
   }
@@ -96,21 +104,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final files = await pickVendorPhotoFiles(source: source, maxCount: 1);
     if (files.isEmpty || !mounted) return;
     final provider = Provider.of<VendorProfileProvider>(context, listen: false);
-    final ok = await provider.uploadProfilePhoto(vendorId: vendorId, file: files.first);
+    final ok = await provider.uploadProfilePhoto(
+      vendorId: vendorId,
+      file: files.first,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? 'Profile photo updated.' : (provider.error ?? 'Failed to upload photo.'))),
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Profile photo updated.'
+              : (provider.error ?? 'Failed to upload photo.'),
+        ),
+      ),
     );
   }
 
   Future<void> _removePhoto() async {
+    final confirmed = await confirmRemoveProfilePhoto(context);
+    if (!confirmed || !mounted) return;
     final vendorId = Provider.of<AuthProvider>(context, listen: false).vendorId;
     if (vendorId == null || vendorId.isEmpty) return;
     final provider = Provider.of<VendorProfileProvider>(context, listen: false);
     final ok = await provider.removeProfilePhoto(vendorId);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? 'Profile photo removed.' : (provider.error ?? 'Failed to remove photo.'))),
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Profile photo removed.'
+              : (provider.error ?? 'Failed to remove photo.'),
+        ),
+      ),
     );
   }
 
@@ -133,11 +158,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    final vendorId =
-        Provider.of<AuthProvider>(context, listen: false).vendorId;
+    final vendorId = Provider.of<AuthProvider>(context, listen: false).vendorId;
     if (vendorId == null) return;
-    final provider =
-        Provider.of<VendorProfileProvider>(context, listen: false);
+    final provider = Provider.of<VendorProfileProvider>(context, listen: false);
     final ok = await provider.saveProfile(
       vendorId: vendorId,
       ownerName: _nameController.text,
@@ -151,8 +174,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Text(
           ok
               ? (hasPhone && !isVerified
-                  ? 'Profile saved. Verify your phone to receive SMS order alerts.'
-                  : 'Profile saved.')
+                    ? 'Profile saved. Verify your phone to receive SMS order alerts.'
+                    : 'Profile saved.')
               : (provider.error ?? 'Failed to save'),
         ),
         backgroundColor: ok ? null : Colors.redAccent,
@@ -165,8 +188,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final provider = Provider.of<VendorProfileProvider>(context);
     final auth = Provider.of<AuthProvider>(context);
     final colors = context.appColors;
-    final normalizedPhone =
-        IndianMobilePhone.normalizeDigits(_phoneController.text);
+    final normalizedPhone = IndianMobilePhone.normalizeDigits(
+      _phoneController.text,
+    );
     final isValidPhone = IndianMobilePhone.isValid(normalizedPhone);
 
     return Scaffold(
@@ -194,26 +218,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: VendorProfilePhoto(
                     photoUrl: provider.profile?.profilePhotoUrl,
                     onTap: provider.saving ? null : _changePhoto,
+                    onRemove: provider.saving ? null : _removePhoto,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    TextButton(
-                      onPressed: provider.saving ? null : _changePhoto,
-                      child: Text(
-                        (provider.profile?.profilePhotoUrl ?? '').trim().isEmpty
-                            ? 'Upload photo'
-                            : 'Change photo',
-                      ),
-                    ),
-                    if ((provider.profile?.profilePhotoUrl ?? '').trim().isNotEmpty)
-                      TextButton(
-                        onPressed: provider.saving ? null : _removePhoto,
-                        child: const Text('Remove photo'),
-                      ),
-                  ],
                 ),
                 const SizedBox(height: 12),
                 if (provider.profile == null) ...[
@@ -270,38 +276,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           if (_phoneOtpEnabled) ...[
-                          const SizedBox(width: 8),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 28),
-                            child: SizedBox(
-                              height: 52,
-                              child: OutlinedButton(
-                                onPressed: (!isValidPhone || _phoneVerified)
-                                    ? null
-                                    : _verifyPhoneSms,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: _phoneVerified
-                                      ? const Color(0xFF10B981)
-                                      : colors.accent,
-                                  side: BorderSide(
-                                    color: _phoneVerified
+                            const SizedBox(width: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 28),
+                              child: SizedBox(
+                                height: 52,
+                                child: OutlinedButton(
+                                  onPressed: (!isValidPhone || _phoneVerified)
+                                      ? null
+                                      : _verifyPhoneSms,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _phoneVerified
                                         ? const Color(0xFF10B981)
                                         : colors.accent,
+                                    side: BorderSide(
+                                      color: _phoneVerified
+                                          ? const Color(0xFF10B981)
+                                          : colors.accent,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: Text(
-                                  _phoneVerified ? 'Verified' : 'Verify SMS',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
+                                  child: Text(
+                                    _phoneVerified ? 'Verified' : 'Verify SMS',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
                           ],
                         ],
                       ),
@@ -345,18 +351,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 28),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.lock_outline,
-                    color: colors.accent,
-                  ),
+                  leading: Icon(Icons.lock_outline, color: colors.accent),
                   title: Text(
                     'Change password',
                     style: TextStyle(color: colors.textPrimary),
                   ),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: colors.textMuted,
-                  ),
+                  trailing: Icon(Icons.chevron_right, color: colors.textMuted),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -368,7 +368,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 8),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  leading: const Icon(
+                    Icons.delete_outline,
+                    color: Colors.redAccent,
+                  ),
                   title: const Text(
                     'Delete account',
                     style: TextStyle(color: Colors.redAccent),
@@ -376,7 +379,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   trailing: Icon(Icons.chevron_right, color: colors.textMuted),
                   onTap: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const DeleteAccountScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const DeleteAccountScreen(),
+                      ),
                     );
                   },
                 ),
@@ -435,10 +440,14 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   }
 
   bool _validate() {
-    final currentErr =
-        requiredMessage(_current.text, message: 'Current password is required');
-    String? newErr =
-        requiredMessage(_next.text, message: 'New password is required');
+    final currentErr = requiredMessage(
+      _current.text,
+      message: 'Current password is required',
+    );
+    String? newErr = requiredMessage(
+      _next.text,
+      message: 'New password is required',
+    );
     newErr ??= PasswordValidation.submitLengthError(
       _next.text,
       message: 'New password must be at least 8 characters.',

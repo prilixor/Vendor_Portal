@@ -45,21 +45,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (files.isEmpty || !mounted) return;
 
     final provider = Provider.of<VendorProfileProvider>(context, listen: false);
-    final ok = await provider.uploadProfilePhoto(vendorId: vendorId, file: files.first);
+    final ok = await provider.uploadProfilePhoto(
+      vendorId: vendorId,
+      file: files.first,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? 'Profile photo updated.' : (provider.error ?? 'Failed to upload photo.'))),
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Profile photo updated.'
+              : (provider.error ?? 'Failed to upload photo.'),
+        ),
+      ),
     );
   }
 
   Future<void> _removePhoto() async {
+    final confirmed = await confirmRemoveProfilePhoto(context);
+    if (!confirmed || !mounted) return;
     final vendorId = Provider.of<AuthProvider>(context, listen: false).vendorId;
     if (vendorId == null || vendorId.isEmpty) return;
     final provider = Provider.of<VendorProfileProvider>(context, listen: false);
     final ok = await provider.removeProfilePhoto(vendorId);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? 'Profile photo removed.' : (provider.error ?? 'Failed to remove photo.'))),
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Profile photo removed.'
+              : (provider.error ?? 'Failed to remove photo.'),
+        ),
+      ),
     );
   }
 
@@ -71,14 +88,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final name = (profile?.ownerName.trim().isNotEmpty == true)
         ? profile!.ownerName.trim()
         : ((auth.displayName?.trim().isNotEmpty == true)
-            ? auth.displayName!.trim()
-            : 'Vendor');
+              ? auth.displayName!.trim()
+              : 'Vendor');
     final email = auth.email ?? '—';
     final accountStatus = _formatAccountStatus(status?.accountStatus);
     final businessName = profile?.businessName.trim();
     final phone = profile?.supportPhone.trim();
-    final supportUnread =
-        Provider.of<VendorSupportProvider>(context).unreadAdminReplyCount;
+    final supportUnread = Provider.of<VendorSupportProvider>(
+      context,
+    ).unreadAdminReplyCount;
 
     return SafeArea(
       child: ListView(
@@ -89,24 +107,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: VendorProfilePhoto(
               photoUrl: profile?.profilePhotoUrl,
               onTap: _changePhoto,
+              onRemove: _removePhoto,
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TextButton(
-                onPressed: _changePhoto,
-                child: Text(
-                  (profile?.profilePhotoUrl ?? '').trim().isEmpty ? 'Upload photo' : 'Change photo',
-                ),
-              ),
-              if ((profile?.profilePhotoUrl ?? '').trim().isNotEmpty)
-                TextButton(
-                  onPressed: _removePhoto,
-                  child: const Text('Remove photo'),
-                ),
-            ],
           ),
           const SizedBox(height: 8),
           Text(
@@ -167,9 +169,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Products',
             subtitle: 'Equipment & chemical listings',
             onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProductsScreen()),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const ProductsScreen()));
             },
           ),
           _MenuTile(
@@ -187,9 +189,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Settings',
             subtitle: 'Profile & password',
             onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
             },
           ),
           _MenuTile(
@@ -270,9 +272,18 @@ class _MenuTile extends StatelessWidget {
             label: Text('$badgeCount'),
             child: Icon(icon, color: const Color(0xFF6C63FF)),
           ),
-          title: Text(title, style: TextStyle(color: context.appColors.textPrimary)),
-          subtitle: Text(subtitle, style: TextStyle(color: context.appColors.textMuted)),
-          trailing: Icon(Icons.chevron_right, color: context.appColors.textMuted),
+          title: Text(
+            title,
+            style: TextStyle(color: context.appColors.textPrimary),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(color: context.appColors.textMuted),
+          ),
+          trailing: Icon(
+            Icons.chevron_right,
+            color: context.appColors.textMuted,
+          ),
           onTap: onTap,
         ),
       ),
